@@ -1,3 +1,35 @@
+# Compilación de Rust. Cargo.lock sí se guarda: fija las versiones de las dependencias.
 target/
-# Los instaladores se guardan en disco, no en el historial. Se generan con herramientas/crear-instalador.ps1.
+*.pdb
+**/*.rs.bk
+
+# Los instaladores se guardan en disco, no en el historial.
+# Se generan con herramientas/crear-instalador.ps1.
 entregas/*.exe
+
+# Python: entornos y cachés de los guiones y proyectos de prueba
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Datos privados
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+
+# Preferencias personales de editores y herramientas
+.vscode/
+.idea/
+.claude/settings.local.json
+
+# Windows, registros y temporales
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+*.bak
