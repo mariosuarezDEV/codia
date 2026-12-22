@@ -1,0 +1,6 @@
+id = "script"
+nombre = "Script"
+descripcion = "Un programa sencillo que empieza en main.py."
+orden = 3
+icono = "file-code"
+opciones_uv = ["--app", "--no-package"]

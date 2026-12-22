@@ -1,0 +1,28 @@
+#pragma code_page(65001)
+// GPUI usa el icono número 1 como icono de la ventana; el Explorador, el primero del ejecutable.
+1 ICON "logo/codia.ico"
+
+1 VERSIONINFO
+FILEVERSION CODIA_VERSION
+PRODUCTVERSION CODIA_VERSION
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    // Español, Unicode.
+    BLOCK "0C0A04B0"
+    BEGIN
+      VALUE "FileDescription", "Codia"
+      VALUE "FileVersion", CODIA_VERSION_TEXTO
+      VALUE "InternalName", "codia"
+      VALUE "OriginalFilename", "codia.exe"
+      VALUE "ProductName", "Codia"
+      VALUE "ProductVersion", CODIA_VERSION_TEXTO
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0C0A, 0x04B0
+  END
+END

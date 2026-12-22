@@ -1,0 +1,65 @@
+{
+  "primer_fotograma_ms": 313.9,
+  "lineas": 50005,
+  "escribir_comentario": {
+    "tecla_a_pantalla_ms": {
+      "muestras": 300,
+      "p50": 8.86,
+      "p95": 9.52,
+      "p99": 9.83,
+      "maximo": 10.13
+    },
+    "proceso_de_la_tecla_ms": {
+      "muestras": 300,
+      "p50": 1.92,
+      "p95": 2.25,
+      "p99": 2.61,
+      "maximo": 5.37
+    },
+    "sin_fotograma": 0
+  },
+  "escribir_codigo": {
+    "tecla_a_pantalla_ms": {
+      "muestras": 300,
+      "p50": 8.71,
+      "p95": 10.18,
+      "p99": 10.86,
+      "maximo": 11.11
+    },
+    "proceso_de_la_tecla_ms": {
+      "muestras": 300,
+      "p50": 1.53,
+      "p95": 7.2,
+      "p99": 7.47,
+      "maximo": 7.68
+    },
+    "sin_fotograma": 0
+  },
+  "desplazar": {
+    "fotogramas_por_segundo": 79.54617746540336,
+    "dibujo_ms": {
+      "muestras": 399,
+      "p50": 4.95,
+      "p95": 5.81,
+      "p99": 6.37,
+      "maximo": 7.02
+    },
+    "intervalo_ms": {
+      "muestras": 397,
+      "p50": 12.13,
+      "p95": 19.25,
+      "p99": 24.32,
+      "maximo": 32.01
+    }
+  },
+  "cursores": {
+    "cursores": 3,
+    "texto": "za\nzb\nzc\n",
+    "correcto": true
+  },
+  "plegado": {
+    "bloques": 24075,
+    "plegados": 24075,
+    "plegar_todo_ms": 432.54
+  }
+}

@@ -1,0 +1,3 @@
+target/
+# Los instaladores se guardan en disco, no en el historial. Se generan con herramientas/crear-instalador.ps1.
+entregas/*.exe

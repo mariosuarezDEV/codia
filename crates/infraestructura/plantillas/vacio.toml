@@ -1,0 +1,7 @@
+id = "vacio"
+nombre = "Vacío"
+descripcion = "Solo pyproject.toml y el entorno. Tú decides el resto."
+orden = 4
+icono = "folder"
+opciones_uv = ["--bare"]
+fijar_python = true

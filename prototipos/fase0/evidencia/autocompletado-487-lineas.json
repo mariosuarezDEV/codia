@@ -1,0 +1,29 @@
+{
+  "primer_fotograma_ms": 311.68,
+  "lineas": 487,
+  "autocompletado": {
+    "puesta_al_dia_ms": 20.59,
+    "punto_a_menu_ms": {
+      "muestras": 10,
+      "p50": 71.71,
+      "p95": 1273.35,
+      "p99": 1273.35,
+      "maximo": 1273.35
+    },
+    "json_ofrece_dumps_de_10": 10,
+    "opciones_orderedDict": [
+      "OrderedDict",
+      "OrderedDict",
+      "OrderedDict",
+      "_OrderedDictItemsView",
+      "_OrderedDictKeysView"
+    ],
+    "importacion_automatica": true,
+    "lineas_con_orderedDict": [
+      "from typing import OrderedDict",
+      "OrderedDict"
+    ],
+    "problemas_mostrados": 30,
+    "pid_servidor": 11288
+  }
+}

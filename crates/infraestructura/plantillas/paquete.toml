@@ -1,0 +1,6 @@
+id = "paquete"
+nombre = "Paquete o librería"
+descripcion = "Código para reutilizar en otros proyectos o publicar."
+orden = 2
+icono = "package"
+opciones_uv = ["--lib"]

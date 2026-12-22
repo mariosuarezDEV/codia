@@ -1,0 +1,9 @@
+id = "backend"
+nombre = "Backend"
+descripcion = "Servicios web y API."
+orden = 1
+icono = "server"
+opciones_uv = ["--app", "--no-package"]
+# Cuando esté definido el listado, basta con escribirlo aquí:
+# dependencias = ["django", "djangorestframework", "celery"]
+dependencias = []

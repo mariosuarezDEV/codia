@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="azul" gradientUnits="userSpaceOnUse" x1="80" y1="50" x2="180" y2="210"><stop offset="0" stop-color="#8CCBFF"/><stop offset="1" stop-color="#2F7FE0"/></linearGradient>
+    <linearGradient id="amarillo" gradientUnits="userSpaceOnUse" x1="130" y1="95" x2="180" y2="165"><stop offset="0" stop-color="#FFE27A"/><stop offset="1" stop-color="#FFB92E"/></linearGradient>
+  </defs>
+  <g transform="translate(24 0) skewX(-10)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M168 62H124Q115 62 110 69L75 119Q69 128 75 137L110 187Q115 194 124 194H146" fill="none" stroke="url(#azul)" stroke-width="34"/>
+    <path d="M144 177C168 177 184 173 201 159C206 155 212 159 210 165C203 193 180 211 144 211Z" fill="url(#azul)"/>
+    <path d="M160 45C176 40 196 42 209 51C217 57 221 62 221 67C221 74 214 80 204 83C190 87 174 85 160 79Z" fill="url(#azul)"/>
+    <circle cx="190" cy="59" r="6.5" fill="#0B111E"/>
+    <path d="M139 103L167 128L139 153" fill="none" stroke="url(#amarillo)" stroke-width="24"/>
+    <path d="M36 96H56M16 128H40M36 160H56" fill="none" stroke="url(#azul)" stroke-width="12"/>
+  </g>
+</svg>
