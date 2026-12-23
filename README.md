@@ -20,6 +20,7 @@ IDE de escritorio para Python en Windows 11, en español, que gestiona los proye
 - `docs/fase1/RESULTADOS.md`: dónde guarda los datos y cómo agregar tipos de proyecto.
 - `docs/PENDIENTE_PROBAR.md`: lo que falta probar.
 - `REQUISITOS.md`: qué instalar para desarrollarlo.
+- `CLAUDE.md`: cómo trabajar en él con Claude Code.
 - `crates/interfaz/recursos/logo/LEEME.md`: el logo, sus archivos y cómo regenerarlos.
 
 ```powershell
