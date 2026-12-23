@@ -1,17 +1,18 @@
 //! Mantiene al analizador de Python al día con los editores y les entrega lo que averigua.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     ops::Range,
     path::{Path, PathBuf},
     sync::Arc,
+    time::Duration,
 };
 
 use codia_aplicacion::{
     AnalizadorPython, AvisoPython, Correccion, Firma, Gravedad, Lugar, Problema, Respuesta,
     SesionPython, linea_en,
 };
-use codia_dominio::{CambioTexto, Lenguaje, desplazar};
+use codia_dominio::{CambioTexto, Lenguaje, desplazar, usos_de_variables};
 use gpui_kit::{
     assets::IconName,
     base::input::{Diagnostic, DiagnosticSeverity, InputEditsEvent},
@@ -25,11 +26,18 @@ use super::{
     ayudas,
     lista::{Grupo, Hallazgo},
     posiciones,
+    variables::Variables,
 };
-use crate::tema;
+use crate::{
+    tema,
+    textos::{rellenar, t},
+};
 
 /// Con más, el editor tardaría en dibujar y nadie los revisaría.
 const PROBLEMAS_MAXIMOS: usize = 1000;
+/// Cuánto se espera sin escribir para revisar las variables de entorno.
+const PAUSA_VARIABLES: Duration = Duration::from_millis(300);
+const REGLA_VARIABLES: &str = ".env";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Estado {
@@ -51,7 +59,10 @@ pub enum EventoPython {
     Editado(PathBuf, Vec<CambioTexto>),
 }
 
+#[derive(Clone)]
 struct Senalado {
+    /// Lo encontró Codia y no el analizador.
+    propio: bool,
     rango: Range<usize>,
     problema: Problema,
 }
@@ -65,6 +76,8 @@ struct Enlazado {
     /// No es del proyecto: sus problemas no son asunto del usuario.
     ajeno: bool,
     problemas: Vec<Senalado>,
+    /// Cambia con cada edición.
+    version: u64,
     _suscripciones: Vec<Subscription>,
 }
 
@@ -81,15 +94,32 @@ pub struct Python {
     estado: Estado,
     archivos: HashMap<EntityId, Enlazado>,
     firma: Option<FirmaVisible>,
+    pub variables: Entity<Variables>,
+    /// Archivos cuyas variables de entorno hay que volver a mirar.
+    por_revisar: HashSet<EntityId>,
     _avisos: Task<()>,
     _firma: Task<()>,
+    _revision: Task<()>,
+    _variables: Subscription,
 }
 
 impl EventEmitter<EventoPython> for Python {}
 
 impl Python {
-    pub fn nuevo(analizador: Arc<dyn AnalizadorPython>, raiz: PathBuf) -> Self {
+    pub fn nuevo(
+        analizador: Arc<dyn AnalizadorPython>,
+        raiz: PathBuf,
+        variables: Entity<Variables>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         Self {
+            _variables: cx.observe(&variables, |este, _, cx| {
+                let todos = este.archivos.keys().copied().collect();
+                este.revisar_variables(todos, Duration::ZERO, cx);
+            }),
+            variables,
+            por_revisar: HashSet::new(),
+            _revision: Task::ready(()),
             analizador,
             raiz,
             sesion: None,
@@ -130,7 +160,7 @@ impl Python {
         self.firma = None;
         self.cambiar_estado(Estado::Apagado, cx);
         for id in self.archivos.keys().copied().collect::<Vec<_>>() {
-            self.poner_problemas(id, vec![], cx);
+            self.poner_problemas(id, false, vec![], cx);
         }
     }
 
@@ -162,15 +192,15 @@ impl Python {
                     return;
                 }
                 problemas.truncate(PROBLEMAS_MAXIMOS);
-                let mut problemas: Vec<_> = problemas
+                let problemas: Vec<_> = problemas
                     .into_iter()
                     .map(|problema| Senalado {
+                        propio: false,
                         rango: posiciones::bytes(&enlazado.texto, problema.tramo),
                         problema,
                     })
                     .collect();
-                problemas.sort_by_key(|s| (s.rango.start, s.rango.end));
-                self.poner_problemas(*id, problemas, cx);
+                self.poner_problemas(*id, false, problemas, cx);
             }
         }
     }
@@ -223,9 +253,11 @@ impl Python {
             ruta,
             ajeno,
             problemas: vec![],
+            version: 0,
         };
         self.abrir(&enlazado);
         self.archivos.insert(id, enlazado);
+        self.revisar_variables(vec![id], Duration::ZERO, cx);
         ayudas::conectar(cx.weak_entity(), id, &editor, cx);
     }
 
@@ -248,7 +280,9 @@ impl Python {
         let anterior = std::mem::replace(&mut enlazado.ruta, ruta);
         self.cerrar(&anterior);
         self.abrir(&self.archivos[&id]);
-        self.poner_problemas(id, vec![], cx);
+        self.poner_problemas(id, false, vec![], cx);
+        self.poner_problemas(id, true, vec![], cx);
+        self.revisar_variables(vec![id], Duration::ZERO, cx);
     }
 
     fn al_editar(&mut self, id: EntityId, evento: &InputEditsEvent, cx: &mut Context<Self>) {
@@ -269,6 +303,7 @@ impl Python {
             });
             enlazado.texto = despues.clone();
         }
+        enlazado.version += 1;
         // Escribir una llamada enseña sus parámetros.
         let llama = matches!(&cambios[..], [c] if matches!(c.nuevo.as_str(), "(" | "()" | ","));
         cx.emit(EventoPython::Editado(enlazado.ruta.clone(), cambios.clone()));
@@ -277,6 +312,7 @@ impl Python {
         }
         // El editor los borra en cada cambio; hasta que lleguen otros valen los de antes.
         self.pintar(id, cx);
+        self.revisar_variables(vec![id], PAUSA_VARIABLES, cx);
         if llama || self.firma.as_ref().is_some_and(|f| f.archivo == id) {
             self.pedir_firma(id, cx);
         }
@@ -305,14 +341,75 @@ impl Python {
 
     // Problemas ---------------------------------------------------------------------------
 
-    fn poner_problemas(&mut self, id: EntityId, problemas: Vec<Senalado>, cx: &mut Context<Self>) {
+    /// Reemplaza los que encontró Codia (`propios`) o los del analizador, sin tocar los otros.
+    fn poner_problemas(
+        &mut self,
+        id: EntityId,
+        propios: bool,
+        nuevos: Vec<Senalado>,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(enlazado) = self.archivos.get_mut(&id)
-            && !(enlazado.problemas.is_empty() && problemas.is_empty())
+            && (!nuevos.is_empty() || enlazado.problemas.iter().any(|s| s.propio == propios))
         {
-            enlazado.problemas = problemas;
+            enlazado.problemas.retain(|s| s.propio != propios);
+            enlazado.problemas.extend(nuevos);
+            enlazado.problemas.sort_by_key(|s| (s.rango.start, s.rango.end));
             self.pintar(id, cx);
             cx.notify();
         }
+    }
+
+    /// Busca variables de entorno que no estén en ningún `.env`. No necesita al analizador.
+    fn revisar_variables(&mut self, ids: Vec<EntityId>, pausa: Duration, cx: &mut Context<Self>) {
+        self.por_revisar.extend(ids);
+        self._revision = cx.spawn(async move |este, cx| {
+            if !pausa.is_zero() {
+                cx.background_executor().timer(pausa).await;
+            }
+            let Ok(textos) = este.read_with(cx, |este, _| este.textos_por_revisar()) else {
+                return;
+            };
+            let usos = cx
+                .background_spawn(async move {
+                    let revisar = |(id, version, texto): (_, _, Rope)| {
+                        (id, version, usos_de_variables(&texto.to_string()))
+                    };
+                    textos.into_iter().map(revisar).collect::<Vec<_>>()
+                })
+                .await;
+            _ = este.update(cx, |este, cx| {
+                este.por_revisar.clear();
+                for (id, version, usos) in usos {
+                    let Some(enlazado) = este.archivos.get(&id) else { continue };
+                    // Si cambió, ya hay otra revisión en camino.
+                    if enlazado.version != version {
+                        continue;
+                    }
+                    let variables = este.variables.read(cx);
+                    let faltan = usos.into_iter().filter(|uso| {
+                        variables.hay_archivos
+                            && !uso.con_alternativa
+                            && !variables.existe(&uso.nombre)
+                    });
+                    let avisos = faltan.map(|uso| aviso_de_variable(&enlazado.texto, uso));
+                    let avisos = avisos.collect();
+                    este.poner_problemas(id, true, avisos, cx);
+                }
+            });
+        });
+    }
+
+    fn textos_por_revisar(&self) -> Vec<(EntityId, u64, Rope)> {
+        let archivos = self.por_revisar.iter().filter_map(|id| Some((id, self.archivos.get(id)?)));
+        archivos
+            .filter(|(_, e)| !e.ajeno && Lenguaje::de(&e.ruta).es_python())
+            .map(|(id, e)| (*id, e.version, e.texto.clone()))
+            .collect()
+    }
+
+    pub fn es_python(&self, id: EntityId) -> bool {
+        self.archivos.get(&id).is_some_and(|e| Lenguaje::de(&e.ruta).es_python())
     }
 
     fn pintar(&self, id: EntityId, cx: &mut Context<Self>) {
@@ -417,6 +514,22 @@ impl Python {
                 cx.notify();
             });
         });
+    }
+}
+
+fn aviso_de_variable(texto: &Rope, uso: codia_dominio::UsoVariable) -> Senalado {
+    let mensaje = rellenar(t().variables.no_existe, &[("nombre", &uso.nombre)]);
+    Senalado {
+        propio: true,
+        problema: Problema {
+            tramo: posiciones::tramo(texto, uso.rango.clone()),
+            gravedad: Gravedad::Aviso,
+            mensaje,
+            codigo: Some(REGLA_VARIABLES.into()),
+            sin_uso: false,
+            obsoleto: false,
+        },
+        rango: uso.rango,
     }
 }
 

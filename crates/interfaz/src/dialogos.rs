@@ -1,6 +1,7 @@
 //! Preguntas al usuario que se pueden esperar con `await`.
 
 use gpui_kit::{
+    assets::IconName,
     component::{
         Sizable as _, WindowExt as _,
         button::{Button, ButtonVariant, ButtonVariants as _},
@@ -12,7 +13,7 @@ use gpui_kit::{
     *,
 };
 
-use crate::{tema, textos::t};
+use crate::{ajustes::Ajustes, tema, textos::t};
 
 /// Muestra una pregunta y devuelve el índice de la opción elegida. `None` si se cancela.
 /// Intro elige la primera opción y Esc cancela.
@@ -23,8 +24,20 @@ pub fn preguntar(
     window: &mut Window,
     cx: &mut App,
 ) -> impl Future<Output = Option<usize>> + use<> {
+    proponer(titulo, detalle, String::new(), opciones, window, cx)
+}
+
+/// Como `preguntar`, y enseña además el código del que se habla.
+pub fn proponer(
+    titulo: String,
+    detalle: String,
+    codigo: String,
+    opciones: Vec<(&'static str, ButtonVariant)>,
+    window: &mut Window,
+    cx: &mut App,
+) -> impl Future<Output = Option<usize>> + use<> {
     let (enviar, recibir) = smol::channel::bounded(1);
-    window.open_dialog(cx, move |dialogo, _, _| {
+    window.open_dialog(cx, move |dialogo, _, cx| {
         let elegir = |respuesta: Option<usize>| {
             let enviar = enviar.clone();
             move |window: &mut Window, cx: &mut App| {
@@ -46,6 +59,20 @@ pub fn preguntar(
             })
             .on_close(move |_, _, _| _ = cerrar.try_send(None))
             .child(div().text_sm().text_color(tema::texto_suave()).child(detalle.clone()))
+            .when(!codigo.is_empty(), |este| {
+                este.child(
+                    div()
+                        .id("codigo")
+                        .max_h(px(360.))
+                        .overflow_y_scroll()
+                        .p_2()
+                        .rounded_md()
+                        .bg(tema::codigo())
+                        .text_xs()
+                        .font_family(cx.global::<Ajustes>().valores.fuente.clone())
+                        .child(codigo.clone()),
+                )
+            })
             .footer(
                 // El diálogo da el foco al primer botón: el principal va primero, aunque se
                 // dibuja a la derecha.
@@ -74,12 +101,21 @@ pub fn preguntar(
 
 /// Con más opciones se puede escribir para encontrar la que se busca.
 const SIN_BUSCAR: usize = 8;
+/// Con notas de más letras, el diálogo es más ancho.
+const NOTA_LARGA: usize = 30;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Eleccion {
+    Una(usize),
+    /// Quiere cambiar lo que eligió antes.
+    Volver,
+}
 
 /// Lista de un diálogo. Cada opción lleva una nota a su derecha.
 struct Lista {
     opciones: Vec<(String, &'static str)>,
     consulta: Entity<InputState>,
-    enviar: smol::channel::Sender<Option<usize>>,
+    enviar: smol::channel::Sender<Option<Eleccion>>,
     _suscripcion: Subscription,
 }
 
@@ -94,7 +130,7 @@ impl Lista {
     }
 
     fn aceptar(&self, i: usize, window: &mut Window, cx: &mut App) {
-        _ = self.enviar.try_send(Some(i));
+        _ = self.enviar.try_send(Some(Eleccion::Una(i)));
         window.close_dialog(cx);
     }
 }
@@ -148,6 +184,25 @@ pub fn elegir(
     window: &mut Window,
     cx: &mut App,
 ) -> impl Future<Output = Option<usize>> + use<> {
+    let elegida = elegir_o_volver(titulo, detalle, opciones, None, window, cx);
+    async move {
+        match elegida.await {
+            Some(Eleccion::Una(i)) => Some(i),
+            _ => None,
+        }
+    }
+}
+
+/// Como `elegir`, con un botón para `volver` a la pregunta anterior.
+pub fn elegir_o_volver(
+    titulo: String,
+    detalle: String,
+    opciones: Vec<(String, &'static str)>,
+    volver: Option<&'static str>,
+    window: &mut Window,
+    cx: &mut App,
+) -> impl Future<Output = Option<Eleccion>> + use<> {
+    let ancho = if opciones.iter().any(|(_, nota)| nota.len() > NOTA_LARGA) { 640. } else { 440. };
     let (enviar, recibir) = smol::channel::bounded(1);
     let con_consulta = opciones.len() > SIN_BUSCAR;
     let consulta = cx.new(|cx| InputState::new(window, cx).placeholder(t().general.buscar));
@@ -174,11 +229,22 @@ pub fn elegir(
         dialogo
             .title(titulo.clone())
             .bg(tema::menu())
-            .w(px(440.))
+            .w(px(ancho))
             .on_ok(|_, _, _| false)
             .on_close(move |_, _, _| _ = cerrar.try_send(None))
             .child(div().text_sm().text_color(tema::texto_suave()).child(detalle.clone()))
             .child(lista.clone())
+            .when_some(volver, |este, volver| {
+                let enviar = enviar.clone();
+                este.footer(h_flex().w_full().child(
+                    Button::new("volver").ghost().icon(IconName::ArrowLeft).label(volver).on_click(
+                        move |_, window, cx| {
+                            _ = enviar.try_send(Some(Eleccion::Volver));
+                            window.close_dialog(cx);
+                        },
+                    ),
+                ))
+            })
     });
     if con_consulta {
         // El diálogo se queda con el foco al abrirse; el campo lo toma después.

@@ -2,9 +2,14 @@
 
 IDE de escritorio para Python en Windows 11, en español, que gestiona los proyectos con uv.
 
-**Versión 1.0.0**, cerrada el 22 de diciembre de 2026. Instalador: `entregas/Codia-1.0.0-instalador.exe`.
+**Versión 1.1.0**, hecha el 22 de diciembre de 2026 y pendiente de visto bueno. Instalador: `entregas/Codia-1.1.0-instalador.exe`.
 
 - `requerimientos.md`: qué debe hacer y en qué fase.
+- `PENDIENTES.md`: decisiones que faltan.
+- `docs/fase11/RESULTADOS.md`: Celery y cifras de la versión 1.1.
+- `docs/fase10/RESULTADOS.md`: Django: atajos, qué está comprobado y límites.
+- `docs/fase9/RESULTADOS.md`: archivos `.env` y 1Password.
+- `docs/fase8/RESULTADOS.md`: crear proyectos Backend y cambiar sus paquetes.
 - `docs/fase7/RESULTADOS.md`: instalar, actualizar y quitar Codia, y crear el instalador.
 - `docs/fase6/RESULTADOS.md`: Git: atajos, qué está comprobado y límites.
 - `docs/fase5/RESULTADOS.md`: pruebas y depuración: atajos, qué está comprobado y límites.

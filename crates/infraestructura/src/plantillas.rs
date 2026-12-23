@@ -1,6 +1,6 @@
 use std::{fs, path::PathBuf};
 
-use codia_dominio::{ArchivoInicial, Plantilla};
+use codia_dominio::{ArchivoInicial, DependenciaInicial, Plantilla};
 use serde::Deserialize;
 
 const INCLUIDAS: [&str; 4] = [
@@ -25,8 +25,13 @@ struct PlantillaToml {
     opciones_uv: Vec<String>,
     #[serde(default)]
     fijar_python: bool,
+    /// Forma corta de `paquetes`, para los que solo tienen nombre.
     #[serde(default)]
     dependencias: Vec<String>,
+    /// Los que se pueden marcar o quitar al crear el proyecto.
+    #[serde(default)]
+    paquetes: Vec<PaqueteToml>,
+    django: Option<String>,
     #[serde(default)]
     archivos: Vec<ArchivoToml>,
 }
@@ -37,6 +42,28 @@ struct ArchivoToml {
     ruta: String,
     #[serde(default)]
     contenido: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PaqueteToml {
+    requisito: String,
+    #[serde(default)]
+    nota: String,
+    #[serde(default)]
+    desarrollo: bool,
+    #[serde(default = "si")]
+    marcado: bool,
+}
+
+impl From<PaqueteToml> for DependenciaInicial {
+    fn from(p: PaqueteToml) -> Self {
+        Self { requisito: p.requisito, nota: p.nota, desarrollo: p.desarrollo, marcada: p.marcado }
+    }
+}
+
+fn si() -> bool {
+    true
 }
 
 fn caja() -> String {
@@ -104,7 +131,13 @@ fn leer(texto: &str) -> Result<Plantilla, String> {
         icono: datos.icono,
         opciones_uv: datos.opciones_uv,
         fijar_python: datos.fijar_python,
-        dependencias: datos.dependencias,
+        dependencias: datos
+            .dependencias
+            .into_iter()
+            .map(DependenciaInicial::marcada)
+            .chain(datos.paquetes.into_iter().map(Into::into))
+            .collect(),
+        django: datos.django,
         archivos: datos
             .archivos
             .into_iter()
@@ -128,6 +161,23 @@ mod pruebas {
         let (plantillas, rechazadas) = CatalogoPlantillas::nuevo("no-existe".into()).cargar();
         assert_eq!(ids(&plantillas), ["backend", "paquete", "script", "vacio"]);
         assert!(rechazadas.is_empty());
+        let backend = &plantillas[0];
+        assert_eq!(backend.django.as_deref(), Some("core"));
+        assert_eq!(
+            backend.elegidas(false),
+            [
+                "django",
+                "djangorestframework",
+                "djangorestframework-simplejwt",
+                "psycopg[binary]",
+                "celery[redis]",
+                "django-redis",
+                "python-dotenv",
+                "drf-spectacular"
+            ]
+        );
+        assert_eq!(backend.elegidas(true), ["django-debug-toolbar"]);
+        assert_eq!(backend.dependencias.iter().filter(|d| !d.marcada).count(), 6);
     }
 
     #[test]
@@ -150,7 +200,7 @@ mod pruebas {
             CatalogoPlantillas::nuevo(carpeta.path().to_owned()).cargar();
         assert_eq!(ids(&plantillas), ["backend", "paquete", "script", "vacio", "datos"]);
         assert_eq!(plantillas[0].nombre, "Mi backend");
-        assert_eq!(plantillas[4].dependencias, ["pandas"]);
+        assert_eq!(plantillas[4].elegidas(false), ["pandas"]);
         assert_eq!(rechazadas.len(), 2);
     }
 }

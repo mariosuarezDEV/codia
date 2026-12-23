@@ -25,7 +25,8 @@ macro_rules! textos {
 
 textos! {
     general: General {
-        buscar, codia, ayuda, documentacion_uv, elegir_uv, abrir_registros, abrir_plantillas, licencias, version,
+        buscar, codia, ayuda, documentacion_uv, elegir_uv, abrir_registros, abrir_plantillas,
+        licencias, version,
         cerrar_aviso, sin_carpetas, elegir_carpeta, no_es_carpeta, no_se_guardo,
     }
     inicio: Inicio {
@@ -40,13 +41,16 @@ textos! {
         titulo, volver, nombre, nombre_ejemplo, paquete, ubicacion, examinar, se_creara_en, python,
         consultando, sin_versiones, instalada, descargable, avanzadas, ocultar_avanzadas, tipo,
         plantillas_rechazadas, crear, abrir_existente,
+        paquetes, de_desarrollo, otro_paquete, paquete_ejemplo, para_desarrollo, agregar,
+        paquete_invalido, paquetes_nota,
     }
     nombre_invalido: NombreInvalido { caracter, reservado, punto, largo, no_importable, identificador }
     destino: Destino {
         ya_hay_proyecto, con_archivos, no_es_carpeta, ubicacion_invalida, sin_permiso, disco,
     }
     creacion: Creacion {
-        titulo, descargar_python, crear_estructura, instalar_dependencias, preparar_entorno, hecho,
+        titulo, descargar_python, crear_estructura, instalar_dependencias, preparar_entorno,
+        crear_django, hecho,
         en_curso, pendiente, cancelar, cancelando,
     }
     fallo: Fallo {
@@ -58,7 +62,24 @@ textos! {
         confiar_titulo, confiar_detalle, confiar, no_confiar, de_confianza, restringido, recuperado,
         sin_vigilancia, archivos, buscar, solo_lectura, dependencias,
     }
-    menus: Menus { archivo, editar, ver, codigo, ejecutar, depurar, pruebas, git }
+    menus: Menus { archivo, editar, ver, codigo, ejecutar, depurar, pruebas, git, django }
+    variables: Variables {
+        sin_onepassword, no_existe, esta_en, esta_en_onepassword, sin_variables, muestra_al_dia,
+        git_nuevo, ignorar, git_seguido, ver_git, consultando, falta_programa,
+        fallo_secretos, elegir_boveda, elegir_elemento, elegir_campo, solo_nombres, volver_bovedas,
+        volver_elementos, nada_aqui, desde_onepassword, nombre_variable, nombre_invalido,
+        reemplazar_titulo, reemplazar_detalle, reemplazar, variable_lista, ordenes_detalle,
+        ayuda_cuenta, orden_cuenta, ayuda_bovedas, orden_bovedas, ayuda_elementos, orden_elementos,
+        ayuda_elemento, orden_elemento, ayuda_leer, orden_leer, ayuda_iniciar, orden_iniciar,
+        orden_iniciar_django,
+    }
+    django: DjangoTextos {
+        titulo, sin_manage, ordenes, servicios, aplicaciones, paquetes, servidor, worker, beat,
+        iniciar_todo, detener_todo, sin_agregar, agregar_app, falta_configurar,
+        ver_paquete, fallo, otra_detalle, argumentos, comillas, nombre_app, crear, agregar,
+        agregar_titulo, configurar_titulo, cambio, sin_ajustes, sin_sitio, documentacion,
+        faltan_rutas, copiar_rutas, sin_celery, celery_titulo, celery_detalle,
+    }
     codigo: Codigo {
         funcion, metodo, clase, modulo, variable, constante, propiedad, palabra_clave, agregar,
         silenciar, sin_confianza, decidir, falta_analizador, falta_formateador, instalar,
@@ -69,6 +90,9 @@ textos! {
         nada_que_deshacer, formato_lento, formato_sintaxis, formato_fallo,
     }
     acciones: Acciones {
+        ver_django, nueva_app, runserver, makemigrations, migrate, createsuperuser, shell_django,
+        check_django, otra_orden, iniciar_worker, iniciar_beat, iniciar_todo,
+        variable_onepassword, ordenes_onepassword, crear_muestra,
         nuevo_proyecto, abrir_carpeta, nuevo_archivo, nueva_carpeta, nuevo_paquete, guardar,
         guardar_todo, cerrar_archivo, cerrar_proyecto, ajustes, buscar, reemplazar,
         buscar_siguiente, buscar_anterior, buscar_en_proyecto, comentar, seleccionar_siguiente,
@@ -160,7 +184,8 @@ textos! {
         cerrar, sin_guardar,
     }
     busqueda: Busqueda {
-        buscar, reemplazar, mayusculas, palabra, regex, regex_no_valida, cuenta, nada, uno, todos, siguiente,
+        buscar, reemplazar, mayusculas, palabra, regex, regex_no_valida, cuenta, nada, uno, todos,
+        siguiente,
         anterior, cerrar, buscando, resumen, limitado, reemplazar_titulo, reemplazar_detalle,
         reemplazados, con_fallos, mostrar_reemplazo,
     }
@@ -273,6 +298,8 @@ mod pruebas {
             "Depuracion",
             "Diferencias",
             "Git",
+            "Django",
+            "CommandError:",
             "Terminal",
             "VIRTUAL_ENV",
             "Scripts",

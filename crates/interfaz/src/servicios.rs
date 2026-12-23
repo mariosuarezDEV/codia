@@ -3,13 +3,14 @@ use std::{path::PathBuf, sync::Arc};
 use codia_aplicacion::{
     AdoptarUv, AlmacenConfianza, AlmacenConfiguraciones, AlmacenDepuracion, AlmacenSesiones,
     AnalizadorPython, ArchivosProyecto, Buscador, CambiarPython, CrearProyecto, Depuradores,
-    Depurar, Documentos, Formateador, GestionArchivos, GestorUv, Lanzador, LectorEntorno, Probar,
-    ProyectosRecientes, Terminales, Versiones, Vigilante,
+    Depurar, Documentos, Ejecutor, Formateador, GestionArchivos, GestorSecretos, GestorUv,
+    Lanzador, LectorEntorno, Probar, ProyectosRecientes, Terminales, Versiones, Vigilante,
 };
 use codia_infraestructura::{
     AlmacenConfiguracion, ArchivosEnDisco, Basedpyright, BuscadorEnDisco, CatalogoPlantillas,
     ConfianzaEnJson, Debugpy, Disco, EjecutorOculto, EntornoEnDisco, Git, GuionEnPython, Lugares,
-    RecientesEnJson, Ruff, Rutas, SesionesEnJson, TerminalesDeWindows, Uv, VigilanteDeWindows,
+    OnePassword, RecientesEnJson, Ruff, Rutas, SesionesEnJson, TerminalesDeWindows, Uv,
+    VigilanteDeWindows,
 };
 
 pub const DOCUMENTACION_UV: &str = "https://docs.astral.sh/uv/getting-started/installation/";
@@ -34,6 +35,8 @@ pub struct Servicios {
     pub adoptar: Arc<AdoptarUv>,
     pub cambiar_python: Arc<CambiarPython>,
     pub lanzador: Arc<Lanzador>,
+    pub ejecutor: Arc<dyn Ejecutor>,
+    pub secretos: Arc<dyn GestorSecretos>,
     pub probar: Arc<Probar>,
     pub depurar: Arc<Depurar>,
     pub depuradores: Arc<dyn Depuradores>,
@@ -52,7 +55,10 @@ impl Servicios {
         let uv = Arc::new(Uv::nuevo(configuracion.clone(), Lugares::del_sistema()));
         let almacen = Arc::new(RecientesEnJson::nuevo(rutas.recientes()));
         let entorno = Arc::new(EntornoEnDisco);
-        let lanzador = Arc::new(Lanzador::nuevo(uv.clone(), entorno.clone()));
+        let secretos = Arc::new(OnePassword::nuevo(Lugares::del_sistema()));
+        let lanzador = Lanzador::nuevo(uv.clone(), entorno.clone())
+            .con_secretos(secretos.clone(), disco.clone());
+        let lanzador = Arc::new(lanzador);
         let ejecutor = Arc::new(EjecutorOculto);
         let guion = Arc::new(GuionEnPython::nuevo(&rutas.herramientas));
         let depuradores = Arc::new(Debugpy::nuevo(&rutas.herramientas));
@@ -64,10 +70,12 @@ impl Servicios {
             depurar: Arc::new(Depurar::nuevo(
                 lanzador.clone(),
                 uv.clone(),
-                ejecutor,
+                ejecutor.clone(),
                 depuradores.clone(),
             )),
             lanzador,
+            ejecutor,
+            secretos,
             depuradores,
             depuracion: sesiones.clone(),
             adoptar: Arc::new(AdoptarUv::nuevo(uv.clone(), disco.clone())),

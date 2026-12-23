@@ -5,7 +5,9 @@ use std::{path::Path, sync::Arc};
 use codia_dominio::{Ejecucion, Fallo, MarcoPruebas, Prueba, SucesoPruebas};
 use thiserror::Error;
 
-use crate::{Cancelacion, Ejecutor, FalloDisco, FalloPrograma, Lanzador, ejecucion_de_python};
+use crate::{
+    Cancelacion, Ejecutor, FalloDisco, FalloLanzar, FalloPrograma, Lanzador, ejecucion_de_python,
+};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PedidoPruebas {
@@ -36,6 +38,8 @@ pub trait GuionPruebas: Send + Sync {
 pub enum FalloPruebas {
     #[error("uv no está instalado")]
     SinUv,
+    #[error("1Password no está instalado")]
+    SinOnePassword,
     #[error("operación cancelada")]
     Cancelado,
     #[error(transparent)]
@@ -80,7 +84,10 @@ impl Probar {
         let lanzamiento = self
             .lanzador
             .preparar(proyecto, &ejecucion_de_python(argumentos))
-            .ok_or(FalloPruebas::SinUv)?;
+            .map_err(|fallo| match fallo {
+                FalloLanzar::SinUv => FalloPruebas::SinUv,
+                FalloLanzar::SinOnePassword => FalloPruebas::SinOnePassword,
+            })?;
         let salida = match self.ejecutor.ejecutar(&lanzamiento, cancelacion) {
             Err(FalloPrograma::Cancelado) => return Err(FalloPruebas::Cancelado),
             // Que alguna no se pueda importar también termina con un código de error.

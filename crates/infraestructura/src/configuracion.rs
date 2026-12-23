@@ -5,6 +5,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::archivos;
 
+/// Paquete que se quiere en los proyectos nuevos de un tipo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PaqueteElegido {
+    pub requisito: String,
+    #[serde(default)]
+    pub desarrollo: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Configuracion {
@@ -19,6 +27,8 @@ pub struct Configuracion {
     pub formato_al_guardar: bool,
     /// Atajos cambiados por el usuario: acción y combinación de teclas.
     pub atajos: BTreeMap<String, String>,
+    /// Última selección de paquetes de cada tipo de proyecto.
+    pub paquetes: BTreeMap<String, Vec<PaqueteElegido>>,
 }
 
 impl Default for Configuracion {
@@ -31,6 +41,7 @@ impl Default for Configuracion {
             transparencia: true,
             formato_al_guardar: false,
             atajos: BTreeMap::new(),
+            paquetes: BTreeMap::new(),
         }
     }
 }

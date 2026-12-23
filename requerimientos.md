@@ -2,15 +2,17 @@
 
 Codia es un IDE de escritorio para Python, con interfaz en español y modo oscuro, que gestiona los proyectos con [uv](https://docs.astral.sh/uv/).
 
-- **Versión del documento:** 1.1, 22 de diciembre de 2026. Validado por el usuario.
-- **Estado:** versión 1.0 cerrada el 22 de diciembre de 2026, con las fases 0 a 7 aprobadas. Queda pendiente probar RF-45 en un Windows 11 recién instalado.
+- **Versión del documento:** 1.2, 22 de diciembre de 2026. Los requisitos de la 1.1 salen del plan aprobado por el usuario.
+- **Estado:** versión 1.0 cerrada el 22 de diciembre de 2026, con las fases 0 a 7 aprobadas. Queda pendiente probar RF-45 en un Windows 11 recién instalado. La versión 1.1 (fases 8 a 11) está hecha y espera el visto bueno.
 - **Documento relacionado:** `REQUISITOS.md` explica qué instalar para desarrollar Codia. Si ambos se contradicen, manda este.
 
 ## 1. Alcance
 
 **Versión 1.0 (fases 0 a 7):** crear, abrir, editar, ejecutar, probar y depurar proyectos de Python, con Git e instalador.
 
-**Después de la 1.0:** Jupyter, herramientas de Django, SSH, 1Password, Claude Code, modo terminal y diseñador de interfaces. No tienen requisitos aquí todavía; se detallarán al planificarlos.
+**Versión 1.1 (fases 8 a 11):** crear y trabajar con proyectos de Django, archivos `.env`, 1Password y Celery.
+
+**Más adelante:** Jupyter, SSH, Claude Code, modo terminal y diseñador de interfaces. No tienen requisitos aquí todavía; se detallarán al planificarlos.
 
 **Fuera de alcance:** Windows 10, macOS, Linux, tema claro, otros idiomas y soporte avanzado de otros lenguajes. HTML, JSON, TOML y Markdown solo tendrán resaltado.
 
@@ -59,7 +61,7 @@ Si un proyecto funciona con uv en una terminal de Windows, debe funcionar igual 
 
 | Tipo | Base | Dependencias iniciales |
 |---|---|---|
-| Backend | `uv init --app --no-package` | Ninguna por ahora. **Pendiente: tu listado** (Django, Django REST Framework, Celery…). |
+| Backend | `uv init --app --no-package` | Django, API, JWT, PostgreSQL, Celery y las demás de `backend.toml` (RF-46) |
 | Paquete o librería | `uv init --lib` | Ninguna |
 | Script | `uv init --app --no-package` | Ninguna |
 | Vacío | `uv init --bare` más `uv python pin`, porque `--bare` no fija la versión | Ninguna |
@@ -119,6 +121,25 @@ Codia usará `--no-workspace` para que una carpeta superior no altere el proyect
 | RF-43 | Configurar fuente, tamaño, atajos y transparencia. | Media | 2 | Los cambios se aplican sin reiniciar. |
 | RF-44 | Restaurar pestañas, paneles y posición al reabrir un proyecto. | Media | 2 | El proyecto vuelve como estaba. |
 | RF-45 | Instalar y desinstalar Codia sin permisos de administrador. | Alta | 7 | Funciona en un Windows 11 limpio y al desinstalar no toca los proyectos. |
+
+### 2.9 Django, archivos .env y Celery (versión 1.1)
+
+| ID | Requisito | Prioridad | Fase | Criterio de aceptación |
+|---|---|---|---|---|
+| RF-46 | Crear el proyecto Backend con los paquetes elegidos y `django-admin startproject core .`. | Alta | 8 | Los archivos son iguales a los que da `django-admin`, sin nada agregado por Codia. |
+| RF-47 | Desmarcar y agregar paquetes antes de crear, y recordar la selección. | Alta | 8 | El siguiente proyecto aparece con la misma selección. |
+| RF-48 | Proponer los nombres de los `.env` al escribir, avisar de los que no existen e ir a su línea. | Alta | 9 | Funciona con `os.getenv`, `os.environ`, `env` y `config`. |
+| RF-49 | No mostrar nunca los valores en sugerencias, registros ni errores, y crear `.env.example` solo con nombres. | Alta | 9 | Ningún valor aparece fuera del propio `.env`. |
+| RF-50 | Usar referencias de 1Password de forma opcional, sin escribir secretos en el disco. | Alta | 9 | Sin 1Password todo funciona igual y no hay avisos. Con él, el programa recibe los secretos. |
+| RF-51 | Avisar si Git va a guardar un `.env`. | Alta | 9 | Aparece el aviso y se puede ignorar el archivo. |
+| RF-52 | Reconocer un proyecto de Django y mostrar sus aplicaciones y paquetes. | Alta | 10 | El panel aparece solo si hay `manage.py`. |
+| RF-53 | Crear una aplicación y ofrecer agregarla a `INSTALLED_APPS`. | Alta | 10 | Se enseña el cambio y sin aceptar no se escribe nada. |
+| RF-54 | Ejecutar cualquier orden de `manage.py` con botones y atajos. | Alta | 10 | También salen las órdenes propias del proyecto. |
+| RF-55 | Señalar los paquetes sin configurar y ofrecer el fragmento de su documentación. | Media | 10 | Se inserta solo si se acepta y `check` no encuentra problemas. |
+| RF-57 | Crear una variable eligiendo bóveda, elemento y campo de 1Password, sin usar la terminal. | Alta | 9 | En el `.env` queda `NOMBRE="op://…"` y nunca se reemplaza un valor sin preguntar. |
+| RF-56 | Iniciar y detener el servidor, el worker y beat, cada uno en su pestaña. | Alta | 11 | Se inician juntos o por separado, con `--pool=solo`. |
+
+Codia no instala, configura ni comprueba Redis ni PostgreSQL.
 
 ## 3. Requisitos no funcionales
 
@@ -220,6 +241,10 @@ Se usa Kanban con una sola fase activa. Cada fase se divide en entregas pequeña
 | 5. Pruebas y depuración | Ejecutar pruebas y depurar paso a paso. |
 | 6. Git | Revisar, confirmar y enviar cambios. |
 | 7. Entrega | Instalador y optimización final: versión 1.0. |
+| 8. Proyecto Backend | Crear un proyecto de Django con tus paquetes. |
+| 9. Archivos .env | Nombres en el editor y secretos en 1Password. |
+| 10. Django | Panel, aplicaciones nuevas y órdenes de `manage.py`. |
+| 11. Celery y entrega | Worker y beat junto al servidor: versión 1.1. |
 
 **La fase 0 decide si se continúa con GPUI.** Debe cumplir RNF-02 y RNF-06, mostrar Mica, autocompletar con basedpyright y aclarar el plegado, los varios cursores y la elección de GPU. Si falla, se detiene el trabajo y se te presentan alternativas.
 
@@ -233,4 +258,4 @@ Se usa Kanban con una sola fase activa. Cada fase se divide en entregas pequeña
 
 ## 6. Pendiente de tu parte
 
-- El listado de dependencias para proyectos Backend. No bloquea ninguna fase: se agrega como datos (RF-15 y RF-16).
+Las decisiones que faltan están en [`PENDIENTES.md`](PENDIENTES.md).

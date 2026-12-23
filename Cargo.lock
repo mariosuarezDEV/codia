@@ -1120,7 +1120,7 @@ dependencies = [
 
 [[package]]
 name = "codia-aplicacion"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "codia-dominio",
  "thiserror 2.0.21",
@@ -1128,7 +1128,7 @@ dependencies = [
 
 [[package]]
 name = "codia-dominio"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "encoding_rs",
  "regex",
@@ -1138,7 +1138,7 @@ dependencies = [
 
 [[package]]
 name = "codia-infraestructura"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "alacritty_terminal",
  "async-channel",
@@ -1160,7 +1160,7 @@ dependencies = [
 
 [[package]]
 name = "codia-interfaz"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "codia-aplicacion",

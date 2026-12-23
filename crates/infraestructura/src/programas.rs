@@ -28,7 +28,14 @@ impl Lugares {
             carpeta("ProgramFiles").map(|p| p.join("Git").join("cmd")),
             carpeta("LOCALAPPDATA").map(|l| l.join("Programs").join("Git").join("cmd")),
         ];
-        Self::en(path, habituales.into_iter().flatten().collect())
+        let mut habituales: Vec<_> = habituales.into_iter().flatten().collect();
+        // WinGet no siempre crea un enlace a lo que instala.
+        if let Some(paquetes) =
+            carpeta("LOCALAPPDATA").map(|l| l.join("Microsoft").join("WinGet").join("Packages"))
+        {
+            habituales.extend(que_empiezan_por(&paquetes, "AgileBits.1Password.CLI"));
+        }
+        Self::en(path, habituales)
     }
 
     pub fn en(path: Vec<PathBuf>, habituales: Vec<PathBuf>) -> Self {
@@ -48,6 +55,14 @@ impl Lugares {
         // Una ruta relativa dependería de la carpeta actual, que puede ser la de un proyecto.
         elegida.into_iter().chain(en_carpetas).filter(|ruta| ruta.is_absolute() && ruta.is_file())
     }
+}
+
+fn que_empiezan_por(carpeta: &Path, comienzo: &str) -> Vec<PathBuf> {
+    let entradas = std::fs::read_dir(carpeta).into_iter().flatten().flatten();
+    entradas
+        .filter(|e| e.file_name().to_string_lossy().starts_with(comienzo))
+        .map(|e| e.path())
+        .collect()
 }
 
 /// Un entorno activado agrega al `PATH` carpetas del proyecto, y su contenido no es de fiar.

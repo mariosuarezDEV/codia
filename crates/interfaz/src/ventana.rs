@@ -274,6 +274,10 @@ impl Ventana {
         });
     }
 
+    fn en_django(&self, cx: &App) -> bool {
+        matches!(&self.pantalla, Pantalla::Proyecto(vista) if vista.read(cx).es_django(cx))
+    }
+
     /// Menú con las acciones que valen en la pantalla actual.
     fn menu(&self, id: &'static str, texto: &'static str, menu: Menu) -> impl IntoElement + use<> {
         let ventana = self.foco.clone();
@@ -403,6 +407,13 @@ impl Render for Ventana {
                                             "menu-git",
                                             t().menus.git,
                                             Menu::Git,
+                                        ))
+                                    })
+                                    .when(self.en_django(cx), |este| {
+                                        este.child(self.menu(
+                                            "menu-django",
+                                            t().menus.django,
+                                            Menu::Django,
                                         ))
                                     })
                                     .child(self.menu_ayuda()),

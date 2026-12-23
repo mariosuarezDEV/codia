@@ -32,6 +32,10 @@ Lo que está hecho pero no se ha podido comprobar. Se actualiza al cerrar cada f
 | Carpetas del menú Ayuda | Ayuda > Abrir registros, y Abrir carpeta de plantillas | Se abren en el Explorador | 1 |
 | Elegir `uv.exe` a mano | Ayuda > Elegir uv.exe… | Acepta el bueno; con otro programa, avisa | 1 |
 | Localizar un proyecto movido | Mover una carpeta reciente y usar "Localizar" | El reciente apunta a la carpeta nueva | 1 |
+| Actualizar a la 1.1 | Ejecutar `entregas/Codia-1.1.0-instalador.exe` sobre la 1.0 | Conserva tus recientes y ajustes | 11 |
+| Crear tu próximo Backend | Nuevo proyecto > Backend, con tus paquetes de siempre | Queda como con `django-admin startproject core .` | 8 |
+| Tus proyectos de Django | Abrir uno, confiar en él y pulsar Ctrl+Alt+J | Salen tus aplicaciones y paquetes. No cambia nada hasta que aceptes algo | 10 |
+| 1Password real | Crear una variable con Ctrl+Alt+Shift+P y después Ctrl+Alt+Shift+R | Pide permiso y el servidor arranca. Prueba también `shell`, que es interactiva | 9 |
 
 ## Necesita otro equipo o condiciones especiales
 
@@ -46,3 +50,4 @@ Lo que está hecho pero no se ha podido comprobar. Se actualiza al cerrar cada f
 | Carpeta sin permisos al crear un proyecto | Solo se probó que se reconoce el mensaje | 1 |
 | Proyecto en una carpeta de red | No hay ninguna disponible; tampoco se sabe si avisa de los cambios externos | 1 y 2 |
 | Eliminar en una unidad sin Papelera | Hace falta una memoria USB o una carpeta de red | 2 |
+| Tareas de Celery con Redis y datos en PostgreSQL | Aquí no hay servidores. Se comprobó que el worker y beat arrancan y se detienen | 11 |

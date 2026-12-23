@@ -100,6 +100,35 @@ impl VistaProyecto {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.abrir_interprete(interprete, String::new(), window, cx);
+    }
+
+    /// Deja una orden escrita en una terminal, sin ejecutarla.
+    pub(super) fn escribir_en_terminal(
+        &mut self,
+        orden: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let libre = |p: &&PestañaTerminal| p.clase.es_interprete() && p.vista.read(cx).en_marcha();
+        let visible = self.terminal_visible().filter(libre);
+        let abierta = visible.or_else(|| self.terminales.iter().rfind(libre));
+        match abierta.map(|p| (p.id, p.vista.clone())) {
+            Some((id, vista)) => {
+                vista.update(cx, |vista, _| vista.escribir(orden));
+                self.mostrar_seccion(Seccion::Terminal(id), window, cx);
+            }
+            None => self.abrir_interprete(None, orden, window, cx),
+        }
+    }
+
+    fn abrir_interprete(
+        &mut self,
+        interprete: Option<Interprete>,
+        orden: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.con_confianza(window, cx, move |este, window, cx| {
             let (servicios, raiz) = (este.servicios.clone(), este.raiz.clone());
             cx.spawn_in(window, async move |este, cx| {
@@ -132,7 +161,11 @@ impl VistaProyecto {
                         lanzamiento,
                         window,
                         cx,
-                        |_, _, _| (),
+                        move |este, id, cx| {
+                            if let Some(pestaña) = este.terminal(id) {
+                                pestaña.vista.clone().update(cx, |v, _| v.escribir(orden));
+                            }
+                        },
                     );
                 });
             })
@@ -190,7 +223,10 @@ impl VistaProyecto {
                         cx.subscribe_in(&vista, window, move |este, _, evento, window, cx| {
                             este.al_usar_terminal(id, evento, window, cx);
                         }),
-                        cx.observe(&vista, |_, _, cx| cx.notify()),
+                        cx.observe(&vista, |este, _, cx| {
+                            este.poner_al_dia_django(cx);
+                            cx.notify();
+                        }),
                     ],
                     vista,
                     titulo,
@@ -207,6 +243,7 @@ impl VistaProyecto {
                     }
                     None => este.terminales.push(pestaña),
                 }
+                este.poner_al_dia_django(cx);
                 al_abrir(este, id, cx);
                 este.mostrar_seccion(Seccion::Terminal(id), window, cx);
             });
@@ -248,6 +285,7 @@ impl VistaProyecto {
         let con_foco = self.terminales[i].vista.focus_handle(cx).is_focused(window);
         // Al soltarla se cierra también el programa.
         self.terminales.remove(i);
+        self.poner_al_dia_django(cx);
         self.al_terminar(id, cx);
         cx.notify();
         if self.seccion != Some(Seccion::Terminal(id)) {

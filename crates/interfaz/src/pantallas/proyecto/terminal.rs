@@ -210,7 +210,7 @@ impl VistaTerminal {
         self.medidas.unwrap().tramo(fila, columna..columna + 1).center()
     }
 
-    fn escribir(&mut self, texto: String) {
+    pub fn escribir(&mut self, texto: String) {
         if self.en_marcha() && !texto.is_empty() {
             self.terminal.quitar_seleccion();
             self.terminal.escribir(texto.into_bytes());

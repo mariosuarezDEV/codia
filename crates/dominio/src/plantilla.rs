@@ -2,6 +2,8 @@ use std::path::{Component, Path};
 
 use thiserror::Error;
 
+use crate::{es_identificador, normalizar_paquete, paquete_de};
+
 /// Opciones de `uv init` que una plantilla puede usar. Codia controla las demás.
 const OPCIONES_PERMITIDAS: [&str; 7] =
     ["--app", "--lib", "--package", "--no-package", "--bare", "--no-readme", "--no-description"];
@@ -10,6 +12,23 @@ const OPCIONES_PERMITIDAS: [&str; 7] =
 pub struct ArchivoInicial {
     pub ruta: String,
     pub contenido: String,
+}
+
+/// Paquete que se ofrece al crear un proyecto.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DependenciaInicial {
+    pub requisito: String,
+    /// Para qué sirve, en pocas palabras.
+    pub nota: String,
+    /// Solo hace falta para trabajar en el proyecto.
+    pub desarrollo: bool,
+    pub marcada: bool,
+}
+
+impl DependenciaInicial {
+    pub fn marcada(requisito: impl Into<String>) -> Self {
+        Self { requisito: requisito.into(), marcada: true, ..Self::default() }
+    }
 }
 
 /// Un tipo de proyecto, descrito solo con datos.
@@ -24,7 +43,9 @@ pub struct Plantilla {
     pub opciones_uv: Vec<String>,
     /// `uv init --bare` no guarda la versión de Python: hay que fijarla aparte.
     pub fijar_python: bool,
-    pub dependencias: Vec<String>,
+    pub dependencias: Vec<DependenciaInicial>,
+    /// Nombre de la carpeta de ajustes que crea `django-admin startproject`.
+    pub django: Option<String>,
     pub archivos: Vec<ArchivoInicial>,
 }
 
@@ -38,6 +59,8 @@ pub enum PlantillaInvalida {
     Opcion(String),
     #[error("la dependencia {0:?} no es válida")]
     Dependencia(String),
+    #[error("el nombre {0:?} no vale para el proyecto de Django")]
+    Django(String),
     #[error("la ruta {0:?} debe quedar dentro del proyecto")]
     Ruta(String),
 }
@@ -57,15 +80,48 @@ impl Plantilla {
             return Err(PlantillaInvalida::Opcion(opcion.clone()));
         }
         // Una dependencia que empiece por guion se interpretaría como opción de uv.
+        let requisitos = self.dependencias.iter().map(|d| &d.requisito);
         if let Some(mala) =
-            self.dependencias.iter().find(|d| !d.starts_with(|c: char| c.is_ascii_alphanumeric()))
+            requisitos.clone().find(|d| !d.starts_with(|c: char| c.is_ascii_alphanumeric()))
         {
             return Err(PlantillaInvalida::Dependencia(mala.clone()));
+        }
+        if let Some(nombre) = self.django.as_ref().filter(|n| !es_identificador(n)) {
+            return Err(PlantillaInvalida::Django(nombre.clone()));
         }
         if let Some(archivo) = self.archivos.iter().find(|a| !queda_dentro(&a.ruta)) {
             return Err(PlantillaInvalida::Ruta(archivo.ruta.clone()));
         }
         Ok(self)
+    }
+
+    /// Sin Django no se puede crear un proyecto de Django.
+    pub fn es_imprescindible(&self, dependencia: &DependenciaInicial) -> bool {
+        self.django.is_some()
+            && paquete_de(&dependencia.requisito)
+                .is_some_and(|nombre| normalizar_paquete(nombre) == "django")
+    }
+
+    /// Requisitos que se van a instalar en un grupo.
+    pub fn elegidas(&self, desarrollo: bool) -> Vec<String> {
+        self.dependencias
+            .iter()
+            .filter(|d| d.desarrollo == desarrollo && (d.marcada || self.es_imprescindible(d)))
+            .map(|d| d.requisito.clone())
+            .collect()
+    }
+
+    /// Marca exactamente lo que se eligió la última vez y agrega lo que no era de la plantilla.
+    pub fn recordar(&mut self, elegidas: &[(String, bool)]) {
+        for dependencia in &mut self.dependencias {
+            dependencia.marcada = elegidas.iter().any(|(r, _)| *r == dependencia.requisito);
+        }
+        for (requisito, desarrollo) in elegidas {
+            if !self.dependencias.iter().any(|d| d.requisito == *requisito) {
+                let nueva = DependenciaInicial::marcada(requisito);
+                self.dependencias.push(DependenciaInicial { desarrollo: *desarrollo, ..nueva });
+            }
+        }
     }
 }
 
@@ -88,7 +144,8 @@ mod pruebas {
             icono: "server".into(),
             opciones_uv: vec!["--app".into(), "--no-package".into()],
             fijar_python: false,
-            dependencias: vec!["django>=5".into()],
+            dependencias: vec![DependenciaInicial::marcada("django>=5")],
+            django: None,
             archivos: vec![ArchivoInicial { ruta: "app/main.py".into(), contenido: String::new() }],
         }
     }
@@ -109,13 +166,41 @@ mod pruebas {
         let opcion = Plantilla { opciones_uv: vec!["--directory".into()], ..plantilla() };
         assert!(matches!(opcion.validar(), Err(PlantillaInvalida::Opcion(_))));
 
-        let dependencia = Plantilla { dependencias: vec!["--index=x".into()], ..plantilla() };
+        let dependencias = vec![DependenciaInicial::marcada("--index=x")];
+        let dependencia = Plantilla { dependencias, ..plantilla() };
         assert!(matches!(dependencia.validar(), Err(PlantillaInvalida::Dependencia(_))));
+
+        let django = Plantilla { django: Some("mi-web".into()), ..plantilla() };
+        assert!(matches!(django.validar(), Err(PlantillaInvalida::Django(_))));
 
         for ruta in ["../fuera.py", "C:\\x.py", "/raiz.py", "a/../../b.py", "main.py:oculto", ""] {
             let archivos = vec![ArchivoInicial { ruta: ruta.into(), contenido: String::new() }];
             let mala = Plantilla { archivos, ..plantilla() };
             assert!(matches!(mala.validar(), Err(PlantillaInvalida::Ruta(_))), "{ruta:?}");
         }
+    }
+
+    #[test]
+    fn recuerda_lo_elegido_y_nunca_quita_django() {
+        let paquete = |r: &str, marcada, desarrollo| DependenciaInicial {
+            requisito: r.into(),
+            marcada,
+            desarrollo,
+            ..DependenciaInicial::default()
+        };
+        let mut plantilla = Plantilla {
+            django: Some("core".into()),
+            dependencias: vec![
+                paquete("Django", true, false),
+                paquete("celery[redis]", true, false),
+                paquete("silk", false, true),
+            ],
+            ..plantilla()
+        };
+        assert_eq!(plantilla.elegidas(false), ["Django", "celery[redis]"]);
+        assert!(plantilla.elegidas(true).is_empty());
+        plantilla.recordar(&[("silk".into(), true), ("httpx".into(), false)]);
+        assert_eq!(plantilla.elegidas(false), ["Django", "httpx"]);
+        assert_eq!(plantilla.elegidas(true), ["silk"]);
     }
 }

@@ -488,6 +488,10 @@ impl Archivo {
     }
 
     /// `linea` y `columna` empiezan en 0.
+    pub fn cursor(&self, cx: &App) -> usize {
+        self.editor.read(cx).cursor()
+    }
+
     pub fn ir_a(&self, linea: usize, window: &mut Window, cx: &mut Context<Self>) {
         let inicio = {
             let texto = self.editor.read(cx).text();

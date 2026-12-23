@@ -6,6 +6,7 @@ mod cancelacion;
 mod contratos;
 mod crear_proyecto;
 mod depurar;
+mod django;
 mod documentos;
 mod edicion_conjunta;
 mod entorno;
@@ -17,6 +18,7 @@ mod probar;
 mod proyectos_recientes;
 mod python;
 mod reintentos;
+mod secretos;
 #[cfg(test)]
 mod simulados;
 mod terminal;
@@ -29,6 +31,7 @@ pub use crear_proyecto::{
     CrearProyecto, Etapa, FalloCreacion, MotivoFallo, Progreso, SolicitudProyecto,
 };
 pub use depurar::*;
+pub use django::*;
 pub use documentos::{
     CambioExterno, Documento, Documentos, FalloAbrir, FalloGuardar, Leido, huella,
 };
@@ -42,4 +45,5 @@ pub use probar::*;
 pub use proyectos_recientes::{ProyectoReciente, ProyectosRecientes};
 pub use python::*;
 pub use reintentos::Reintentos;
+pub use secretos::*;
 pub use terminal::*;

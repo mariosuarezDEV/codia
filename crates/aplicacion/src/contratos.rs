@@ -46,6 +46,11 @@ pub enum OrdenUv {
         dependencias: Vec<String>,
         grupo: GrupoDependencias,
     },
+    /// `django-admin startproject`, con el Django que ya está instalado en el proyecto.
+    IniciarDjango {
+        carpeta: PathBuf,
+        nombre: String,
+    },
     /// Agrega lo que diga un `requirements.txt`.
     AgregarDesde {
         carpeta: PathBuf,

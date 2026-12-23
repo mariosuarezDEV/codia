@@ -6,7 +6,7 @@ use codia_aplicacion::{
     Arreglo, CambiosArchivo, Cancelacion, Correccion, Edicion, EnEdicion, EstadoUv, FalloFormato,
     Lugar, OrdenUv,
 };
-use codia_dominio::{Tramo, es_identificador, tras_formatear};
+use codia_dominio::{Tramo, es_identificador, tras_formatear, variable_en};
 use gpui_kit::{
     base::input::Enter,
     component::{
@@ -48,7 +48,7 @@ struct Reescrito {
 }
 
 /// Aviso con un botón que lo cierra y hace algo en el proyecto.
-fn aviso_con_accion(
+pub fn aviso_con_accion(
     aviso: Notification,
     texto: &'static str,
     hacer: impl Fn(&mut VistaProyecto, &mut Window, &mut Context<VistaProyecto>) + Clone + 'static,
@@ -252,6 +252,14 @@ impl VistaProyecto {
             let editor = datos.editor.read(cx);
             (posiciones::posicion(editor.text(), editor.cursor()), datos.ruta().to_owned())
         };
+        let variable = {
+            let (texto, byte) = (archivo.read(cx).texto(cx), archivo.read(cx).cursor(cx));
+            let nombre = variable_en(&texto, byte).map(|r| &texto[r]);
+            nombre.and_then(|n| self.variables.read(cx).buscar(n)).map(|c| c.lugar())
+        };
+        if let Some(lugar) = variable {
+            return self.ir_a_lugar(lugar, window, cx);
+        }
         let respuesta = self
             .python
             .read(cx)
@@ -406,6 +414,46 @@ impl VistaProyecto {
             }
             Reescrito { hechas, fallidos }
         }))
+    }
+
+    /// Hace cambios que ya se aceptaron, creando los archivos que falten. Todos quedan guardados,
+    /// salvo los que tuvieran algo más sin guardar. `false` si alguno no se pudo cambiar.
+    pub(super) fn aplicar(
+        &mut self,
+        ediciones: Vec<Edicion>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Task<bool> {
+        let limpios: Vec<_> = ediciones
+            .iter()
+            .filter_map(|e| self.lugar(&e.ruta, cx))
+            .map(|(panel, i)| self.paneles[panel].pestañas[i].archivo.clone())
+            .filter(|a| !a.read(cx).sucio)
+            .collect();
+        let archivos = self.servicios.archivos.clone();
+        let nuevos: Vec<_> =
+            ediciones.iter().filter(|e| e.antes.is_empty()).map(|e| e.ruta.clone()).collect();
+        cx.spawn_in(window, async move |este, cx| {
+            smol::unblock(move || {
+                for ruta in nuevos {
+                    // Que ya exista no es un fallo, y de lo demás informa la escritura.
+                    _ = archivos.crear_archivo(&ruta);
+                }
+            })
+            .await;
+            let reescrito = este.update_in(cx, |este, w, cx| este.reescribir(ediciones, w, cx));
+            let Ok(reescrito) = reescrito else { return false };
+            let fallidos = reescrito.await.fallidos;
+            let guardados = este.update_in(cx, |este, window, cx| {
+                este.avisar_fallidos(&fallidos, window, cx);
+                limpios.iter().map(|a| este.guardar(a, window, cx)).collect::<Vec<_>>()
+            });
+            let mut bien = fallidos.is_empty();
+            for guardado in guardados.unwrap_or_default() {
+                bien &= guardado.await;
+            }
+            bien
+        })
     }
 
     fn corregir(&mut self, correccion: Correccion, window: &mut Window, cx: &mut Context<Self>) {

@@ -213,6 +213,10 @@ fn traducir(orden: &OrdenUv) -> (Vec<OsString>, Option<PathBuf>) {
             agregar(&dependencias.iter().map(String::as_str).collect::<Vec<_>>());
             Some(carpeta)
         }
+        OrdenUv::IniciarDjango { carpeta, nombre } => {
+            agregar(&["run", "--", "django-admin", "startproject", nombre, "."]);
+            Some(carpeta)
+        }
         OrdenUv::Sincronizar { carpeta } => {
             agregar(&["sync", "--inexact"]);
             Some(carpeta)

@@ -5,6 +5,7 @@ mod cambios;
 mod comentario;
 mod dependencias;
 mod depuracion;
+mod django;
 mod ejecucion;
 mod git;
 mod historial;
@@ -13,10 +14,12 @@ mod nombre;
 mod plantilla;
 mod prueba;
 mod python;
+mod python_sencillo;
 mod recientes;
 mod similitud;
 mod terminal;
 mod texto;
+mod variables_entorno;
 
 pub use busqueda::{Consulta, Patron, PatronInvalido};
 pub use cambios::{
@@ -27,6 +30,10 @@ pub use dependencias::{
     Dependencia, GrupoDependencias, es_requisito, normalizar_paquete, paquete_de, requisitos_de,
 };
 pub use depuracion::{NoEsPython, ParadaEnExcepciones, Punto, Puntos, argumentos_de_python};
+pub use django::{
+    CELERY_AL_INICIAR, INTEGRACIONES, Insercion, Integracion, agregar_a, aplicacion_de_celery,
+    lineas_nuevas, modulo_de_ajustes, nombre_de_app, ordenes_de, textos_de,
+};
 pub use ejecucion::{
     Configuracion, ConfiguracionInvalida, Ejecucion, Objetivo, leer_variables, separar_argumentos,
 };
@@ -39,7 +46,7 @@ pub use lenguaje::Lenguaje;
 pub use nombre::{
     NombreInvalido, NombreProyecto, es_identificador, validar_nombre, validar_paquete,
 };
-pub use plantilla::{ArchivoInicial, Plantilla, PlantillaInvalida};
+pub use plantilla::{ArchivoInicial, DependenciaInicial, Plantilla, PlantillaInvalida};
 pub use prueba::{
     EstadoPrueba, Fallo, MarcoPruebas, Prueba, Pruebas, Resultado, Resumen, SucesoPruebas,
 };
@@ -51,3 +58,8 @@ pub use terminal::{
     secuencia_de_raton, secuencia_de_tecla, texto_pegado,
 };
 pub use texto::{Codificacion, FinDeLinea, Formato, NoEsTexto, NoSePuedeCodificar};
+pub use variables_entorno::{
+    ContenidoVariable, UsoVariable, VariableEntorno, completar_muestra, con_referencia,
+    es_archivo_de_variables, es_muestra_de_variables, es_nombre_de_variable, es_referencia,
+    ignorar_en_git, nombre_sugerido, pide_variable, usos_de_variables, variable_en, variables_de,
+};

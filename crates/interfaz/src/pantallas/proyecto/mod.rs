@@ -9,6 +9,7 @@ mod consulta;
 mod dependencias;
 mod dibujo;
 mod diferencias;
+mod django;
 mod ejecucion;
 mod filas;
 mod firma;
@@ -18,6 +19,7 @@ mod lista;
 mod margen;
 mod paleta;
 mod panel_depuracion;
+mod panel_django;
 mod panel_git;
 mod panel_pruebas;
 mod posiciones;
@@ -25,8 +27,10 @@ mod progreso;
 #[cfg(test)]
 mod pruebas;
 mod python;
+mod secretos;
 mod terminal;
 mod terminales;
+mod variables;
 mod versiones;
 
 use std::{
@@ -59,10 +63,12 @@ use self::{
     lista::Lista,
     paleta::{EventoPaleta, Paleta},
     panel_depuracion::PanelDepuracion,
+    panel_django::PanelDjango,
     panel_git::PanelGit,
     panel_pruebas::PanelPruebas,
     python::Python,
     terminales::PestañaTerminal,
+    variables::Variables,
 };
 use super::EventoPantalla;
 use crate::{
@@ -85,6 +91,8 @@ enum Lateral {
     Git,
     Pruebas,
     Depuracion,
+    /// Solo se ofrece si hay `manage.py`.
+    Django,
 }
 
 /// Qué enseñar de un archivo al abrirlo.
@@ -135,6 +143,10 @@ pub struct VistaProyecto {
     paleta: Option<(Entity<Paleta>, Subscription)>,
     dependencias: Entity<Dependencias>,
     git: Entity<PanelGit>,
+    django: Entity<PanelDjango>,
+    variables: Entity<Variables>,
+    /// Archivos `.env` que Git guardaría, y si todavía no los sigue. De ellos ya se avisó.
+    variables_en_git: Vec<(String, bool)>,
     /// Lo que cambió en un archivo. Mientras se ve, ocupa el lugar de los editores.
     diferencias: Option<(Entity<Diferencias>, Subscription)>,
     diferencias_divididas: bool,
@@ -206,7 +218,13 @@ impl VistaProyecto {
             BusquedaGlobal::nueva(buscador, raiz.clone(), sin_guardar, window, cx)
         });
         let barra = cx.new(|cx| BarraBusqueda::nueva(window, cx));
-        let python = cx.new(|_| Python::nuevo(servicios.python.clone(), raiz.clone()));
+        let variables = cx.new(|_| {
+            let (archivos, documentos) = (servicios.archivos.clone(), servicios.documentos.clone());
+            Variables::nuevas(archivos, documentos, raiz.clone())
+        });
+        let python = cx
+            .new(|cx| Python::nuevo(servicios.python.clone(), raiz.clone(), variables.clone(), cx));
+        let django = cx.new(|cx| PanelDjango::nuevo(servicios.clone(), raiz.clone(), cx));
         let [problemas, referencias] =
             [(); 2].map(|()| cx.new(|cx| Lista::nueva(raiz.clone(), cx)));
         let dependencias =
@@ -223,7 +241,13 @@ impl VistaProyecto {
                 cx.observe(&barra, |_, _, cx| cx.notify()),
                 cx.subscribe_in(&python, window, Self::al_usar_python),
                 cx.subscribe_in(&dependencias, window, Self::al_usar_dependencias),
-                cx.observe(&dependencias, |_, _, cx| cx.notify()),
+                cx.observe(&dependencias, |este, _, cx| {
+                    este.poner_al_dia_django(cx);
+                    cx.notify();
+                }),
+                cx.subscribe_in(&django, window, Self::al_usar_django),
+                // Con él aparecen su pestaña y su menú.
+                cx.observe(&django, |_, _, cx| cx.notify()),
                 cx.subscribe_in(&git, window, Self::al_usar_git),
                 cx.subscribe_in(&pruebas, window, Self::al_usar_pruebas),
                 cx.subscribe_in(&depuracion, window, Self::al_usar_depuracion),
@@ -266,6 +290,9 @@ impl VistaProyecto {
             paleta: None,
             dependencias,
             git,
+            django,
+            variables,
+            variables_en_git: vec![],
             diferencias: None,
             diferencias_divididas: false,
             pruebas,
@@ -364,6 +391,15 @@ impl VistaProyecto {
                 dependencias.leer(cx);
             }
         });
+        self.variables.update(cx, |variables, cx| {
+            if variables.afectan(rutas) {
+                variables.leer(cx);
+            }
+        });
+        // Una carpeta nueva o borrada llega sin decir qué tenía dentro.
+        if rutas.iter().any(|r| r.extension().is_none_or(|e| e == "py")) {
+            self.django.update(cx, |django, cx| django.releer(cx));
+        }
         if rutas.iter().any(|r| r.extension().is_some_and(|e| e == "py")) {
             let a_la_vista = self.a_la_vista(Lateral::Pruebas);
             self.pruebas.update(cx, |p, cx| p.caducar(a_la_vista, cx));
@@ -1052,6 +1088,8 @@ impl VistaProyecto {
                 este.depuracion_guardada = depuracion.clone();
                 este.depuracion.update(cx, |d, cx| d.restaurar(depuracion, cx));
                 este.dependencias.update(cx, |d, cx| d.leer(cx));
+                este.variables.update(cx, |v, cx| v.leer(cx));
+                este.django.update(cx, |d, cx| d.releer(cx));
                 este.cambiar_confianza(de_confianza, cx);
                 este.aplicar_sesion(sesion, documentos, window, cx);
                 este.recuperar(respaldos, window, cx);

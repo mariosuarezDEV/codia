@@ -4,13 +4,16 @@ use codia_aplicacion::{
     Cancelacion, Etapa, FalloCreacion, FalloUv, MotivoFallo, Progreso, SolicitudProyecto,
 };
 use codia_dominio::{
-    NombreProyecto, Plantilla, VersionPython, version_recomendada, versiones_habituales,
+    DependenciaInicial, NombreProyecto, Plantilla, VersionPython, es_requisito,
+    version_recomendada, versiones_habituales,
 };
+use codia_infraestructura::{Configuracion, PaqueteElegido};
 use gpui_kit::{
     assets::IconName,
     component::{
         Disableable as _, Icon, Selectable as _, Sizable as _, StyledExt as _,
         button::{Button, ButtonVariants as _},
+        checkbox::Checkbox,
         h_flex,
         input::{Input, InputEvent, InputState},
         progress::Progress,
@@ -43,6 +46,11 @@ pub struct Asistente {
     plantillas: Vec<Plantilla>,
     rechazadas: Vec<String>,
     plantilla: usize,
+    paquete: Entity<InputState>,
+    /// Lo que se agregue a mano es solo para trabajar en el proyecto.
+    para_desarrollo: bool,
+    /// Lo escrito no es el nombre de un paquete.
+    paquete_invalido: bool,
     /// `None` mientras se comprueba la carpeta o si faltan datos.
     destino: Option<Result<(), MotivoFallo>>,
     creacion: Option<Creacion>,
@@ -51,7 +59,7 @@ pub struct Asistente {
     ver_salida: bool,
     cerrar_al_terminar: bool,
     _comprobacion: Task<()>,
-    _entradas: [Subscription; 2],
+    _entradas: [Subscription; 3],
     _entorno: Subscription,
 }
 
@@ -82,6 +90,18 @@ impl Asistente {
                 _ => {}
             })
         });
+        let paquete =
+            cx.new(|cx| InputState::new(window, cx).placeholder(t().asistente.paquete_ejemplo));
+        let [de_nombre, de_ubicacion] = _entradas;
+        let de_paquete =
+            cx.subscribe_in(&paquete, window, |este, _, evento, window, cx| match evento {
+                InputEvent::Change => {
+                    este.paquete_invalido = false;
+                    cx.notify();
+                }
+                InputEvent::PressEnter { .. } => este.agregar_paquete(window, cx),
+                _ => {}
+            });
         let mut asistente = Self {
             servicios,
             _entorno: cx.observe(&entorno, |este, _, cx| este.preseleccionar_version(cx)),
@@ -93,13 +113,16 @@ impl Asistente {
             plantillas: vec![],
             rechazadas: vec![],
             plantilla: 0,
+            paquete,
+            para_desarrollo: false,
+            paquete_invalido: false,
             destino: None,
             creacion: None,
             fallo: None,
             ver_salida: false,
             cerrar_al_terminar: false,
             _comprobacion: Task::ready(()),
-            _entradas,
+            _entradas: [de_nombre, de_ubicacion, de_paquete],
         };
         asistente.cargar_opciones(window, cx);
         asistente.preseleccionar_version(cx);
@@ -121,7 +144,10 @@ impl Asistente {
         let servicios = self.servicios.clone();
         cx.spawn_in(window, async move |este, cx| {
             let (ubicacion, (plantillas, rechazadas)) = smol::unblock(move || {
-                (servicios.ubicacion_inicial(), servicios.plantillas.cargar())
+                let (mut plantillas, rechazadas) = servicios.plantillas.cargar();
+                let configuracion = servicios.configuracion.cargar();
+                plantillas.iter_mut().for_each(|p| recordar_paquetes(p, &configuracion));
+                (servicios.ubicacion_inicial(), (plantillas, rechazadas))
             })
             .await;
             _ = este.update_in(cx, |este, window, cx| {
@@ -232,9 +258,13 @@ impl Asistente {
             let avisar = |progreso| _ = enviar.try_send(progreso);
             let resultado = servicios.crear.ejecutar(&solicitud, &avisar, &cancelacion);
             if resultado.is_ok() {
-                let ubicacion = solicitud.ubicacion;
-                let guardado =
-                    servicios.configuracion.cambiar(|c| c.ubicacion_proyectos = Some(ubicacion));
+                let SolicitudProyecto { ubicacion, plantilla, .. } = solicitud;
+                let guardado = servicios.configuracion.cambiar(|c| {
+                    c.ubicacion_proyectos = Some(ubicacion);
+                    if !plantilla.dependencias.is_empty() {
+                        c.paquetes.insert(plantilla.id.clone(), paquetes_elegidos(&plantilla));
+                    }
+                });
                 if let Err(fallo) = guardado {
                     log::warn!(target: "codia", "{fallo}");
                 }
@@ -310,6 +340,7 @@ impl Asistente {
             .child(self.seccion_nombre(cx))
             .child(seccion(textos.python).child(self.opciones_python(cx)))
             .child(seccion(textos.tipo).child(self.opciones_tipo(cx)))
+            .children(self.seccion_paquetes(cx))
     }
 
     fn seccion_nombre(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -521,6 +552,112 @@ impl Asistente {
         )
     }
 
+    // ----- Paquetes -----
+
+    /// Solo en los tipos que proponen alguno.
+    fn seccion_paquetes(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let textos = &t().asistente;
+        let plantilla = self.plantillas.get(self.plantilla)?;
+        if plantilla.dependencias.is_empty() {
+            return None;
+        }
+        let [principales, de_desarrollo] = [false, true].map(|desarrollo| {
+            let del_grupo = plantilla.dependencias.iter().enumerate();
+            let del_grupo = del_grupo.filter(move |(_, d)| d.desarrollo == desarrollo);
+            h_flex()
+                .flex_wrap()
+                .gap_y_1()
+                .children(del_grupo.map(|(i, d)| self.casilla(plantilla, i, d, cx)))
+        });
+        let titulo = |texto| div().text_xs().text_color(tema::texto_suave()).child(texto);
+        let agregar = h_flex()
+            .gap_3()
+            .child(
+                Input::new(&self.paquete)
+                    .bg(tema::fondo_campo())
+                    .aria_label(textos.otro_paquete)
+                    .flex_1(),
+            )
+            .child(
+                Checkbox::new("para-desarrollo")
+                    .label(textos.para_desarrollo)
+                    .checked(self.para_desarrollo)
+                    .on_change(cx.listener(|este, si: &bool, _, cx| {
+                        este.para_desarrollo = *si;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("agregar-paquete")
+                    .outline()
+                    .icon(IconName::Plus)
+                    .label(textos.agregar)
+                    .on_click(cx.listener(|este, _, window, cx| este.agregar_paquete(window, cx))),
+            );
+        let aviso =
+            if self.paquete_invalido { textos.paquete_invalido } else { textos.paquetes_nota };
+        let color = if self.paquete_invalido { tema::peligro() } else { tema::texto_suave() };
+        Some(
+            seccion(textos.paquetes)
+                .child(principales)
+                .child(titulo(textos.de_desarrollo).pt_1())
+                .child(de_desarrollo)
+                .child(agregar.pt_1())
+                .child(nota(aviso.into(), color)),
+        )
+    }
+
+    fn casilla(
+        &self,
+        plantilla: &Plantilla,
+        i: usize,
+        dependencia: &DependenciaInicial,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let fijo = plantilla.es_imprescindible(dependencia);
+        div().w(px(374.)).pr_3().child(
+            Checkbox::new(SharedString::from(format!("paquete-{}", dependencia.requisito)))
+                .label(dependencia.requisito.clone())
+                .checked(dependencia.marcada || fijo)
+                .disabled(fijo)
+                .on_change(cx.listener(move |este, si: &bool, _, cx| {
+                    let plantilla = este.plantillas.get_mut(este.plantilla);
+                    if let Some(d) = plantilla.and_then(|p| p.dependencias.get_mut(i)) {
+                        d.marcada = *si;
+                    }
+                    cx.notify();
+                }))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(tema::texto_suave())
+                        .truncate()
+                        .child(dependencia.nota.clone()),
+                ),
+        )
+    }
+
+    fn agregar_paquete(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let requisito = self.paquete.read(cx).value().trim().to_owned();
+        let desarrollo = self.para_desarrollo;
+        if requisito.is_empty() {
+            return;
+        }
+        self.paquete_invalido = !es_requisito(&requisito);
+        cx.notify();
+        let Some(plantilla) = self.plantillas.get_mut(self.plantilla) else { return };
+        if self.paquete_invalido {
+            return;
+        }
+        match plantilla.dependencias.iter_mut().find(|d| d.requisito == requisito) {
+            Some(repetida) => repetida.marcada = true,
+            None => plantilla
+                .dependencias
+                .push(DependenciaInicial { desarrollo, ..DependenciaInicial::marcada(requisito) }),
+        }
+        self.paquete.update(cx, |campo, cx| campo.set_value("", window, cx));
+    }
+
     fn panel_fallo(&self, fallo: &FalloCreacion, version: &str, cx: &mut Context<Self>) -> Div {
         let textos = &t().fallo;
         let salida = match &fallo.motivo {
@@ -601,6 +738,9 @@ impl Asistente {
             etapas.push(Etapa::InstalarDependencias);
         }
         etapas.push(Etapa::PrepararEntorno);
+        if solicitud.plantilla.django.is_some() {
+            etapas.push(Etapa::CrearDjango);
+        }
         let actual = etapas.iter().position(|e| *e == creacion.etapa).unwrap_or(0);
         let cancelando = creacion.cancelacion.cancelada();
 
@@ -678,6 +818,21 @@ impl Asistente {
             ),
         })
     }
+}
+
+fn recordar_paquetes(plantilla: &mut Plantilla, configuracion: &Configuracion) {
+    if let Some(elegidos) = configuracion.paquetes.get(&plantilla.id) {
+        let elegidos: Vec<_> =
+            elegidos.iter().map(|p| (p.requisito.clone(), p.desarrollo)).collect();
+        plantilla.recordar(&elegidos);
+    }
+}
+
+fn paquetes_elegidos(plantilla: &Plantilla) -> Vec<PaqueteElegido> {
+    let marcadas = plantilla.dependencias.iter().filter(|d| d.marcada);
+    marcadas
+        .map(|d| PaqueteElegido { requisito: d.requisito.clone(), desarrollo: d.desarrollo })
+        .collect()
 }
 
 fn seccion(titulo: &'static str) -> Div {
@@ -762,5 +917,36 @@ impl Render for Asistente {
                     ),
                 )
             })
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use codia_dominio::DependenciaInicial;
+
+    use super::{Plantilla, paquetes_elegidos, recordar_paquetes};
+
+    #[test]
+    fn recuerda_los_paquetes_elegidos_en_el_disco() {
+        let carpeta = tempfile::tempdir().unwrap();
+        let almacen = codia_infraestructura::AlmacenConfiguracion::nuevo(carpeta.path().join("c"));
+        let catalogo = codia_infraestructura::CatalogoPlantillas::nuevo(carpeta.path().into());
+        let backend = || catalogo.cargar().0.into_iter().find(|p| p.id == "backend").unwrap();
+
+        let mut elegida = backend();
+        let marcar = |p: &mut Plantilla, requisito: &str, marcada| {
+            p.dependencias.iter_mut().find(|d| d.requisito == requisito).unwrap().marcada = marcada;
+        };
+        marcar(&mut elegida, "django-redis", false);
+        marcar(&mut elegida, "django-filter", true);
+        elegida.dependencias.push(DependenciaInicial::marcada("pillow"));
+        let paquetes = paquetes_elegidos(&elegida);
+        almacen.cambiar(|c| _ = c.paquetes.insert("backend".into(), paquetes.clone())).unwrap();
+
+        let mut otra_vez = backend();
+        recordar_paquetes(&mut otra_vez, &almacen.cargar());
+        assert_eq!(paquetes_elegidos(&otra_vez), paquetes);
+        assert!(paquetes.iter().any(|p| p.requisito == "pillow"));
+        assert!(!paquetes.iter().any(|p| p.requisito == "django-redis"));
     }
 }

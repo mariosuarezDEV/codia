@@ -1,1 +1,2 @@
 b557fc13fd6e0b1460fc704cbc9ae2351dee30e86b4e5825e2014e2b8fc906a9 *Codia-1.0.0-instalador.exe
+2902aab2ca30e2271bf9b125cd023a0573725c1a2e335594f87c079d08f5b20a *Codia-1.1.0-instalador.exe

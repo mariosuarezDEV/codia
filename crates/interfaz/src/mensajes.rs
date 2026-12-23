@@ -134,6 +134,7 @@ pub fn depurar(fallo: &FalloDepurar) -> String {
     let textos = &t().depuracion;
     match fallo {
         FalloDepurar::SinUv => t().uv.ausente.into(),
+        FalloDepurar::SinOnePassword => t().variables.sin_onepassword.into(),
         FalloDepurar::NoEsPython => textos.no_es_python.into(),
         FalloDepurar::Falta(_) => textos.falta_titulo.into(),
         FalloDepurar::Cancelado => t().fallo.cancelado.into(),
@@ -146,6 +147,7 @@ pub fn depurar(fallo: &FalloDepurar) -> String {
 pub fn pruebas(fallo: &FalloPruebas) -> String {
     match fallo {
         FalloPruebas::SinUv => t().uv.ausente.into(),
+        FalloPruebas::SinOnePassword => t().variables.sin_onepassword.into(),
         FalloPruebas::Cancelado => t().fallo.cancelado.into(),
         FalloPruebas::Disco(fallo) => disco(fallo),
         FalloPruebas::Interrumpido(detalle) => {
@@ -161,6 +163,7 @@ pub fn etapa(etapa: Etapa, version: &str) -> String {
         Etapa::CrearEstructura => textos.crear_estructura.into(),
         Etapa::InstalarDependencias => textos.instalar_dependencias.into(),
         Etapa::PrepararEntorno => textos.preparar_entorno.into(),
+        Etapa::CrearDjango => textos.crear_django.into(),
     }
 }
 

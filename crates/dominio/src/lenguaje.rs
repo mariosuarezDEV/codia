@@ -21,6 +21,7 @@ impl Lenguaje {
             "uv.lock" | "poetry.lock" | "pipfile" => return nuevo("toml", Some("#")),
             ".gitignore" | ".dockerignore" | ".env" | "requirements.txt" | "dockerfile"
             | ".python-version" => return nuevo("text", Some("#")),
+            nombre if nombre.starts_with(".env.") => return nuevo("text", Some("#")),
             _ => {}
         }
         match minusculas(ruta.extension()).as_str() {

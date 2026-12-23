@@ -8,6 +8,8 @@ use thiserror::Error;
 
 use crate::{Cancelacion, EstadoCarpeta, FalloDisco, FalloUv, GestorUv, OrdenUv, SistemaArchivos};
 
+const EJEMPLO_DE_UV: &str = "main.py";
+
 #[derive(Debug, Clone)]
 pub struct SolicitudProyecto {
     pub uv: PathBuf,
@@ -29,6 +31,7 @@ pub enum Etapa {
     CrearEstructura,
     InstalarDependencias,
     PrepararEntorno,
+    CrearDjango,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -152,7 +155,10 @@ impl CrearProyecto {
     ) -> Result<(), MotivoFallo> {
         let plantilla = &solicitud.plantilla;
         let python = solicitud.python.peticion();
-        let nombre = solicitud.nombre.clone().distinto_de(&plantilla.dependencias);
+        let nombre = solicitud
+            .nombre
+            .clone()
+            .distinto_de(&[plantilla.elegidas(false), plantilla.elegidas(true)].concat());
         uv(OrdenUv::Iniciar {
             carpeta: carpeta.to_owned(),
             paquete: nombre.paquete().to_owned(),
@@ -162,20 +168,30 @@ impl CrearProyecto {
         if plantilla.fijar_python {
             uv(OrdenUv::FijarPython { carpeta: carpeta.to_owned(), python })?;
         }
+        let ejemplo = carpeta.join(EJEMPLO_DE_UV);
+        if plantilla.django.is_some() && self.archivos.leer(&ejemplo)?.is_some() {
+            // Lo deja `uv init` y no es de Django.
+            self.archivos.borrar_archivo(&ejemplo)?;
+        }
         for archivo in &plantilla.archivos {
             self.archivos.escribir(&carpeta.join(&archivo.ruta), &archivo.contenido)?;
         }
-        if !plantilla.dependencias.is_empty() {
+        let desarrollo = GrupoDependencias::Desarrollo(GrupoDependencias::HABITUAL.into());
+        let grupos = [
+            (plantilla.elegidas(false), GrupoDependencias::Principal),
+            (plantilla.elegidas(true), desarrollo),
+        ];
+        for (dependencias, grupo) in grupos.into_iter().filter(|(d, _)| !d.is_empty()) {
             entrar(Etapa::InstalarDependencias);
-            uv(OrdenUv::Agregar {
-                carpeta: carpeta.to_owned(),
-                dependencias: plantilla.dependencias.clone(),
-                grupo: GrupoDependencias::Principal,
-            })?;
+            uv(OrdenUv::Agregar { carpeta: carpeta.to_owned(), dependencias, grupo })?;
         }
         // `uv init` no crea el entorno: lo hace `uv sync`.
         entrar(Etapa::PrepararEntorno);
         uv(OrdenUv::Sincronizar { carpeta: carpeta.to_owned() })?;
+        if let Some(nombre) = &plantilla.django {
+            entrar(Etapa::CrearDjango);
+            uv(OrdenUv::IniciarDjango { carpeta: carpeta.to_owned(), nombre: nombre.clone() })?;
+        }
         Ok(())
     }
 }
@@ -190,7 +206,7 @@ mod pruebas {
         },
     };
 
-    use codia_dominio::ArchivoInicial;
+    use codia_dominio::{ArchivoInicial, DependenciaInicial};
 
     use super::*;
     use crate::{
@@ -277,7 +293,8 @@ mod pruebas {
                 icono: "box".into(),
                 opciones_uv: vec!["--bare".into()],
                 fijar_python: true,
-                dependencias: vec!["httpx".into()],
+                dependencias: vec![DependenciaInicial::marcada("httpx")],
+                django: None,
                 archivos: vec![ArchivoInicial { ruta: "a.py".into(), contenido: String::new() }],
             },
         }
@@ -311,6 +328,31 @@ mod pruebas {
         assert_eq!(*etapas.borrow(), esperadas);
         assert_eq!(disco.escritos.lock().unwrap().len(), 1);
         assert_eq!(*disco.borrado.lock().unwrap(), None);
+    }
+
+    #[test]
+    fn un_proyecto_de_django_se_crea_con_lo_instalado() {
+        let (uv, disco) = (Arc::new(UvSimulado::default()), DiscoFalso::con(EstadoCarpeta::Vacia));
+        let mut pedido = solicitud(true);
+        pedido.plantilla.django = Some("core".into());
+        let paquete = |r: &str| DependenciaInicial::marcada(r);
+        pedido.plantilla.dependencias = vec![
+            DependenciaInicial { marcada: false, ..paquete("django") },
+            DependenciaInicial { desarrollo: true, ..paquete("django-debug-toolbar") },
+            DependenciaInicial { marcada: false, ..paquete("flower") },
+        ];
+        CrearProyecto::nuevo(uv.clone(), disco)
+            .ejecutar(&pedido, &|_| (), &Cancelacion::default())
+            .unwrap();
+        let ordenes = uv.ordenes();
+        assert!(matches!(&ordenes[2], OrdenUv::Agregar { dependencias, grupo, .. }
+            if *dependencias == ["django"] && *grupo == GrupoDependencias::Principal));
+        assert!(matches!(&ordenes[3], OrdenUv::Agregar { dependencias, grupo, .. }
+            if *dependencias == ["django-debug-toolbar"]
+                && *grupo == GrupoDependencias::Desarrollo("dev".into())));
+        assert!(matches!(ordenes[4], OrdenUv::Sincronizar { .. }));
+        assert!(matches!(&ordenes[5], OrdenUv::IniciarDjango { nombre, .. } if nombre == "core"));
+        assert_eq!(ordenes.len(), 6);
     }
 
     #[test]

@@ -55,6 +55,8 @@ pub enum Menu {
     Depurar,
     Pruebas,
     Git,
+    /// Solo aparece en los proyectos de Django.
+    Django,
 }
 
 pub struct Comando {
@@ -157,6 +159,21 @@ comandos! {
     Git / Proyecto: ConsultarServidor consultar_servidor "ctrl-alt-g";
     Git / Proyecto: RecibirCambios recibir_cambios "ctrl-alt-l";
     Git / Proyecto: EnviarCambios enviar_cambios "ctrl-alt-s";
+    Django / Proyecto: VerDjango ver_django "ctrl-alt-j";
+    Django / Proyecto: NuevaApp nueva_app "ctrl-alt-shift-a";
+    Django / Proyecto: Runserver runserver "ctrl-alt-shift-r";
+    Django / Proyecto: Makemigrations makemigrations "ctrl-alt-shift-m";
+    Django / Proyecto: Migrate migrate "ctrl-alt-shift-g";
+    Django / Proyecto: Createsuperuser createsuperuser "ctrl-alt-shift-u";
+    Django / Proyecto: ShellDjango shell_django "ctrl-alt-shift-s";
+    Django / Proyecto: CheckDjango check_django "ctrl-alt-shift-c";
+    Django / Proyecto: OtraOrden otra_orden "ctrl-alt-shift-o";
+    Django / Proyecto: IniciarWorker iniciar_worker "ctrl-alt-shift-w";
+    Django / Proyecto: IniciarBeat iniciar_beat "ctrl-alt-shift-t";
+    Django / Proyecto: IniciarTodo iniciar_todo "ctrl-alt-shift-i";
+    Codigo / Proyecto: VariableOnePassword variable_onepassword "ctrl-alt-shift-p";
+    Codigo / Proyecto: OrdenesOnePassword ordenes_onepassword "ctrl-alt-shift-k";
+    Codigo / Proyecto: CrearMuestra crear_muestra "ctrl-alt-shift-e";
     Ejecutar / Proyecto: Detener detener "shift-f5";
     Ejecutar / Proyecto: EditarConfiguraciones editar_configuraciones "ctrl-alt-f5";
     Ejecutar / Proyecto: CambiarPython cambiar_python "ctrl-alt-p";

@@ -69,6 +69,7 @@ impl VistaProyecto {
     }
 
     fn al_leer_git(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.revisar_variables_en_git(window, cx);
         let git = self.git.read(cx);
         let marcas = git.repositorio().map(|(repositorio, estado)| {
             marcas(&self.raiz, |ruta| repositorio.en_disco(ruta), estado)

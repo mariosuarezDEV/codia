@@ -7,7 +7,7 @@ use codia_aplicacion::{
     ClaseSimbolo, Correccion, Descripcion, Lugar, Propuesta, Respuesta, SesionPython,
     ordenar_propuestas,
 };
-use codia_dominio::{Posicion, Tramo};
+use codia_dominio::{Posicion, Tramo, pide_variable, variable_en};
 use gpui_kit::{
     base::input::highlight_characters,
     component::input::{
@@ -26,6 +26,7 @@ use url::Url;
 use super::{
     posiciones,
     python::{EventoPython, Python},
+    variables::Conocida,
 };
 use crate::textos::{rellenar, t};
 
@@ -73,6 +74,68 @@ pub fn conectar(
 }
 
 impl Ayudas {
+    /// Nombre de variable de entorno que hay en `byte`, si ahí va uno.
+    fn variable_en(&self, texto: &Rope, byte: usize, cx: &App) -> Option<Range<usize>> {
+        let python = self.python.upgrade()?;
+        if !python.read(cx).es_python(self.archivo) {
+            return None;
+        }
+        // Revisar el archivo entero cuesta: casi nunca se escribe dentro de una cadena.
+        let inicio = texto.line_start_offset(texto.offset_to_point(byte).row);
+        if !texto.slice(inicio..byte).to_string().contains(['"', '\'']) {
+            return None;
+        }
+        let texto = texto.to_string();
+        let rango = variable_en(&texto, byte)?;
+        // Con las comillas sin cerrar, lo que sigue en la línea no es parte del nombre.
+        let es_nombre = |c: char| c.is_alphanumeric() || c == '_';
+        let largo = texto[rango.clone()].find(|c| !es_nombre(c)).unwrap_or(rango.len());
+        (byte <= rango.start + largo).then(|| rango.start..rango.start + largo)
+    }
+
+    fn lugar_de_variable(&self, texto: &Rope, byte: usize, cx: &App) -> Option<Lugar> {
+        let nombre = texto.slice(self.variable_en(texto, byte, cx)?).to_string();
+        let python = self.python.upgrade()?;
+        python.read(cx).variables.read(cx).buscar(&nombre).map(Conocida::lugar)
+    }
+
+    /// Nombres que hay en los `.env`, sin sus valores.
+    fn completar_variable(
+        &self,
+        texto: &Rope,
+        byte: usize,
+        pedidas: bool,
+        cx: &App,
+    ) -> Option<CompletionResponse> {
+        let rango = self.variable_en(texto, byte, cx)?;
+        let escrito = texto.slice(rango.start..byte).to_string().to_lowercase();
+        let variables = self.python.upgrade()?.read(cx).variables.clone();
+        let mut halladas: Vec<_> = variables
+            .read(cx)
+            .lista()
+            .iter()
+            .filter(|c| c.variable.nombre.to_lowercase().contains(&escrito))
+            .collect();
+        halladas.sort_by_key(|c| !c.variable.nombre.to_lowercase().starts_with(&escrito));
+        let completa = |c: &&Conocida| c.variable.nombre.to_lowercase() == escrito;
+        if !pedidas && halladas.first().is_some_and(completa) {
+            halladas.clear();
+        }
+        let en_editor = posiciones::en_editor(texto, rango);
+        let elemento = |c: &Conocida| CompletionItem {
+            label: c.variable.nombre.clone(),
+            kind: Some(CompletionItemKind::CONSTANT),
+            detail: Some(c.archivo()),
+            documentation: Some(Documentation::MarkupContent(markdown(describir(c)))),
+            text_edit: Some(CompletionTextEdit::Edit(TextEdit::new(
+                en_editor,
+                c.variable.nombre.clone(),
+            ))),
+            ..Default::default()
+        };
+        Some(CompletionResponse::Array(halladas.into_iter().map(elemento).collect()))
+    }
+
     /// Consulta y convierte la respuesta fuera del hilo de la ventana. Soltar la tarea cancela.
     fn pedir<T: Send + 'static, R: Send + 'static>(
         &self,
@@ -107,12 +170,15 @@ impl CompletionProvider for Ayudas {
         _: &mut Window,
         cx: &mut App,
     ) -> Task<Result<CompletionResponse>> {
+        let pedidas = contexto.trigger_kind == CompletionTriggerKind::INVOKED;
+        if let Some(variables) = self.completar_variable(texto, byte, pedidas, cx) {
+            return Task::ready(Ok(variables));
+        }
         let palabra = posiciones::palabra_antes(texto, byte);
         let escrito = texto.slice(palabra.clone()).to_string();
         if escrito.starts_with(|c: char| c.is_ascii_digit()) {
             return Task::ready(Ok(CompletionResponse::Array(vec![])));
         }
-        let pedidas = contexto.trigger_kind == CompletionTriggerKind::INVOKED;
         let (texto, posicion) = (texto.clone(), posiciones::posicion(texto, byte));
         self.pedir(
             cx,
@@ -132,6 +198,13 @@ impl CompletionProvider for Ayudas {
     }
 
     fn is_completion_trigger(&self, byte: usize, nuevo: &str, cx: &mut App) -> bool {
+        // El editor escribe las dos comillas a la vez.
+        if matches!(nuevo, "\"" | "'" | "\"\"" | "''") {
+            return self.python.upgrade().is_some_and(|python| {
+                let linea = python.read(cx).linea_hasta(self.archivo, byte);
+                pide_variable(linea.trim_end_matches(|c| nuevo.contains(c)), true)
+            });
+        }
         let mut caracteres = nuevo.chars();
         let (Some(caracter), None) = (caracteres.next(), caracteres.next()) else { return false };
         if caracter != ' ' {
@@ -143,6 +216,17 @@ impl CompletionProvider for Ayudas {
             matches!(linea.split_whitespace().next(), Some("import" | "from"))
         })
     }
+}
+
+/// Dónde está una variable. Nunca dice cuánto vale.
+fn describir(conocida: &Conocida) -> String {
+    let textos = &t().variables;
+    let linea = (conocida.variable.linea + 1).to_string();
+    let archivo = conocida.archivo();
+    let datos =
+        [("nombre", conocida.variable.nombre.as_str()), ("archivo", &archivo), ("linea", &linea)];
+    let texto = if conocida.es_referencia() { textos.esta_en_onepassword } else { textos.esta_en };
+    rellenar(texto, &datos)
 }
 
 fn elemento(texto: &Rope, palabra: &Range<usize>, propuesta: Propuesta) -> CompletionItem {
@@ -219,6 +303,17 @@ impl HoverProvider for Ayudas {
         _: &mut Window,
         cx: &mut App,
     ) -> Task<Result<Option<Hover>>> {
+        if let Some(rango) = self.variable_en(texto, byte, cx)
+            && let Some(python) = self.python.upgrade()
+        {
+            let nombre = texto.slice(rango.clone()).to_string();
+            let hallada = python.read(cx).variables.read(cx).buscar(&nombre).map(describir);
+            // De la que falta ya informa su problema.
+            return Task::ready(Ok(hallada.map(|texto_visible| Hover {
+                contents: HoverContents::Markup(markdown(texto_visible)),
+                range: Some(posiciones::en_editor(texto, rango)),
+            })));
+        }
         let (texto, posicion) = (texto.clone(), posiciones::posicion(texto, byte));
         self.pedir(
             cx,
@@ -246,6 +341,9 @@ impl DefinitionProvider for Ayudas {
         // Sobre un espacio no hay nada que buscar.
         if texto.word_range(byte).is_none() {
             return Task::ready(Ok(vec![]));
+        }
+        if let Some(lugar) = self.lugar_de_variable(texto, byte, cx) {
+            return Task::ready(Ok(enlace(&lugar).into_iter().collect()));
         }
         let posicion = posiciones::posicion(texto, byte);
         self.pedir(

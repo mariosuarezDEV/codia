@@ -1,9 +1,79 @@
 id = "backend"
 nombre = "Backend"
-descripcion = "Servicios web y API."
+descripcion = "Django, API, tareas y PostgreSQL."
 orden = 1
 icono = "server"
-opciones_uv = ["--app", "--no-package"]
-# Cuando esté definido el listado, basta con escribirlo aquí:
-# dependencias = ["django", "djangorestframework", "celery"]
-dependencias = []
+# El proyecto lo crea `django-admin startproject core .` y se queda tal cual.
+django = "core"
+opciones_uv = ["--app", "--no-package", "--no-readme"]
+
+[[paquetes]]
+requisito = "django"
+nota = "El framework web. Va siempre incluido"
+
+[[paquetes]]
+requisito = "djangorestframework"
+nota = "API REST"
+
+[[paquetes]]
+requisito = "djangorestframework-simplejwt"
+nota = "Acceso con tokens JWT"
+
+[[paquetes]]
+requisito = "psycopg[binary]"
+nota = "Conector de PostgreSQL"
+
+[[paquetes]]
+requisito = "celery[redis]"
+nota = "Tareas en segundo plano"
+
+[[paquetes]]
+requisito = "django-redis"
+nota = "Caché en Redis"
+
+[[paquetes]]
+requisito = "python-dotenv"
+nota = "Lee el archivo .env"
+
+[[paquetes]]
+requisito = "drf-spectacular"
+nota = "Documentación de la API"
+
+[[paquetes]]
+requisito = "django-debug-toolbar"
+nota = "Consultas y tiempos de cada página"
+desarrollo = true
+
+[[paquetes]]
+requisito = "django-silk"
+nota = "Historial de rendimiento"
+desarrollo = true
+marcado = false
+
+[[paquetes]]
+requisito = "django-cors-headers"
+nota = "Permite usar la API desde otro dominio"
+marcado = false
+
+[[paquetes]]
+requisito = "django-filter"
+nota = "Filtros en las listas de la API"
+marcado = false
+
+[[paquetes]]
+requisito = "flower"
+nota = "Panel web de Celery"
+desarrollo = true
+marcado = false
+
+[[paquetes]]
+requisito = "django-stubs"
+nota = "Tipos de Django para el editor"
+desarrollo = true
+marcado = false
+
+[[paquetes]]
+requisito = "djangorestframework-stubs"
+nota = "Tipos de la API para el editor"
+desarrollo = true
+marcado = false

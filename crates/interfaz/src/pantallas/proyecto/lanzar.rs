@@ -55,7 +55,7 @@ fn preparar(
         let (lanzamiento, puerto) = servicios.depurar.preparar(raiz, &ejecucion, cancelacion)?;
         return Ok(Preparado { lanzamiento, relato, puerto: Some(puerto) });
     }
-    let lanzamiento = servicios.lanzador.preparar(raiz, &ejecucion).ok_or(FalloDepurar::SinUv)?;
+    let lanzamiento = servicios.lanzador.preparar(raiz, &ejecucion)?;
     Ok(Preparado { lanzamiento, relato, puerto: None })
 }
 

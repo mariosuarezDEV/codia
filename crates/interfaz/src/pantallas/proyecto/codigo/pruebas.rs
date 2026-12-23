@@ -185,7 +185,7 @@ impl GestorUv for UvFalso {
         modo: &ModoEjecucion,
         ejecucion: &Ejecucion,
     ) -> Lanzamiento {
-        self.hecho.lock().unwrap().push(format!("{modo:?}"));
+        self.hecho.lock().unwrap().push(format!("{modo:?} {}", ejecucion.argumentos.join(" ")));
         let sistema = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32");
         let orden = fs::read_to_string(proyecto.join(ejecucion.objetivo.texto())).unwrap();
         Lanzamiento {

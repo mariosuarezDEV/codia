@@ -1,5 +1,5 @@
 use codia_aplicacion::{Arreglo, Avance};
-use codia_dominio::FinDeLinea;
+use codia_dominio::{FinDeLinea, es_archivo_de_variables};
 use gpui_kit::{
     assets::IconName,
     base::input::{AddCursorAbove, AddCursorBelow, ToggleCodeActions},
@@ -20,6 +20,7 @@ use super::{
     Archivo, Destino, Lateral, VistaProyecto,
     arbol::Nuevo,
     codigo::ANALIZADOR,
+    panel_django::Servicio,
     panel_git::{Pedido, nombre_de_rama},
     python::Estado,
     terminales::Clase,
@@ -33,7 +34,7 @@ use crate::{
 };
 
 impl VistaProyecto {
-    fn lateral(&self) -> impl IntoElement + use<> {
+    fn lateral(&self, cx: &App) -> impl IntoElement + use<> {
         let textos = &t().proyecto;
         let pestaña = |id: &'static str, icono, texto, lateral, accion: Box<dyn Action>| {
             Button::new(id)
@@ -92,7 +93,16 @@ impl VistaProyecto {
                         t().depuracion.titulo,
                         Lateral::Depuracion,
                         Box::new(a::VerDepuracion),
-                    )),
+                    ))
+                    .when(self.es_django(cx), |este| {
+                        este.child(pestaña(
+                            "ver-django",
+                            IconName::Server,
+                            t().django.titulo,
+                            Lateral::Django,
+                            Box::new(a::VerDjango),
+                        ))
+                    }),
             )
             .child(div().flex_1().min_h_0().child(match self.lateral {
                 Lateral::Archivos => self.arbol.clone().into_any_element(),
@@ -101,12 +111,17 @@ impl VistaProyecto {
                 Lateral::Git => self.git.clone().into_any_element(),
                 Lateral::Pruebas => self.pruebas.clone().into_any_element(),
                 Lateral::Depuracion => self.depuracion.clone().into_any_element(),
+                Lateral::Django => self.django.clone().into_any_element(),
             }))
     }
 
     fn pestañas(&self, n: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let panel = &self.paneles[n];
         let este = cx.weak_entity();
+        let en_env = panel
+            .pestañas
+            .get(panel.activa)
+            .is_some_and(|p| es_archivo_de_variables(&p.archivo.read(cx).nombre()));
         TabBar::new(("pestañas", n))
             .track_scroll(&panel.desplazamiento)
             .selected_index(panel.activa)
@@ -165,6 +180,21 @@ impl VistaProyecto {
                             })),
                     )
             }))
+            // En un `.env`, lo más habitual está a la vista.
+            .when(en_env, |este| {
+                este.suffix(
+                    Button::new(("onepassword", n))
+                        .ghost()
+                        .xsmall()
+                        .mx_1()
+                        .icon(IconName::KeyRound)
+                        .label(t().variables.desde_onepassword)
+                        .tooltip(t().acciones.variable_onepassword)
+                        .on_click(cx.listener(|este, _, window, cx| {
+                            este.variable_de_onepassword(window, cx);
+                        })),
+                )
+            })
     }
 
     /// Aviso dentro del archivo cuando el disco no coincide con lo que se edita.
@@ -548,6 +578,21 @@ impl VistaProyecto {
             ProbarFallidas => |e, w, cx| e.probar_elegidas(false, w, cx, |p| {
                 Some(p.fallidas()).filter(|f| !f.is_empty()).ok_or(t().pruebas.sin_fallidas)
             });
+            VerDjango => |e, w, cx| e.ver_django(w, cx);
+            NuevaApp => |e, w, cx| e.nueva_app(w, cx);
+            Runserver => |e, w, cx| e.ordenar("runserver", false, w, cx);
+            Makemigrations => |e, w, cx| e.ordenar("makemigrations", false, w, cx);
+            Migrate => |e, w, cx| e.ordenar("migrate", false, w, cx);
+            Createsuperuser => |e, w, cx| e.ordenar("createsuperuser", false, w, cx);
+            ShellDjango => |e, w, cx| e.ordenar("shell", false, w, cx);
+            CheckDjango => |e, w, cx| e.ordenar("check", false, w, cx);
+            OtraOrden => |e, w, cx| e.otra_orden(w, cx);
+            IniciarWorker => |e, w, cx| e.iniciar_celery(vec![Servicio::Worker], w, cx);
+            IniciarBeat => |e, w, cx| e.iniciar_celery(vec![Servicio::Beat], w, cx);
+            IniciarTodo => |e, w, cx| e.iniciar_todo(w, cx);
+            VariableOnePassword => |e, w, cx| e.variable_de_onepassword(w, cx);
+            OrdenesOnePassword => |e, w, cx| e.ordenes_de_onepassword(w, cx);
+            CrearMuestra => |e, w, cx| e.crear_muestra(w, cx);
             Detener => |e, _w, cx| e.detener(cx);
             EditarConfiguraciones => |e, w, cx| e.editar_configuraciones(w, cx);
             CambiarPython => |e, w, cx| e.cambiar_python(w, cx);
@@ -650,7 +695,7 @@ impl Render for VistaProyecto {
                         .size(px(self.ancho_lateral))
                         .size_range(px(150.)..px(800.))
                         .flex_none()
-                        .child(self.lateral()),
+                        .child(self.lateral(cx)),
                 )
                 .child(resizable_panel().child(paneles))
                 .into_any_element()

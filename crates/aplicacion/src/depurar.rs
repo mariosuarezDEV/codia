@@ -12,8 +12,8 @@ use codia_dominio::{
 use thiserror::Error;
 
 use crate::{
-    Cancelacion, Ejecutor, FalloDisco, FalloPrograma, FalloUv, GestorUv, Lanzador, Lanzamiento,
-    ModoEjecucion, OrdenUv, Respuesta, ejecucion_de_python,
+    Cancelacion, Ejecutor, FalloDisco, FalloLanzar, FalloPrograma, FalloUv, GestorUv, Lanzador,
+    Lanzamiento, ModoEjecucion, OrdenUv, Respuesta, ejecucion_de_python,
 };
 
 const PAQUETE: &str = "debugpy";
@@ -186,6 +186,8 @@ pub trait Depuradores: Send + Sync {
 pub enum FalloDepurar {
     #[error("uv no está instalado")]
     SinUv,
+    #[error("1Password no está instalado")]
+    SinOnePassword,
     #[error("no es un programa de Python")]
     NoEsPython,
     /// Todavía no se instaló para este Python.
@@ -213,6 +215,15 @@ impl From<FalloUv> for FalloDepurar {
         match fallo {
             FalloUv::Cancelado => Self::Cancelado,
             otro => Self::Uv(otro),
+        }
+    }
+}
+
+impl From<FalloLanzar> for FalloDepurar {
+    fn from(fallo: FalloLanzar) -> Self {
+        match fallo {
+            FalloLanzar::SinUv => Self::SinUv,
+            FalloLanzar::SinOnePassword => Self::SinOnePassword,
         }
     }
 }
@@ -272,7 +283,7 @@ impl Depurar {
         let archivo_variables = ejecucion.archivo_variables.clone();
         let depurada =
             Ejecucion { variables, archivo_variables, ..ejecucion_de_python(argumentos) };
-        Ok((self.lanzador.con_modo(&uv, proyecto, &modo, &depurada), puerto))
+        Ok((self.lanzador.definitivo(&uv, proyecto, &modo, &depurada)?, puerto))
     }
 
     /// Un guion con sus dependencias escritas dentro tiene su propio entorno.
