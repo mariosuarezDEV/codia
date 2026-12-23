@@ -76,6 +76,10 @@ impl Terminales for TerminalesDeWindows {
             .collect()
     }
 
+    fn claude(&self) -> Option<PathBuf> {
+        self.lugares.candidatos("claude", None).next()
+    }
+
     fn abrir(
         &self,
         lanzamiento: &Lanzamiento,

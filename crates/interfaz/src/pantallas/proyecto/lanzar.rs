@@ -49,7 +49,7 @@ fn preparar(
                 })?;
             (ejecucion, Some(relato))
         }
-        Clase::Interprete => return Err(FalloDepurar::NoEsPython),
+        Clase::Interprete | Clase::Claude => return Err(FalloDepurar::NoEsPython),
     };
     if clase.se_depura() {
         let (lanzamiento, puerto) = servicios.depurar.preparar(raiz, &ejecucion, cancelacion)?;

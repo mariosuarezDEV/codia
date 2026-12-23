@@ -416,6 +416,13 @@ impl Render for Ventana {
                                             Menu::Django,
                                         ))
                                     })
+                                    .when(matches!(self.pantalla, Pantalla::Proyecto(_)), |este| {
+                                        este.child(self.menu(
+                                            "menu-claude",
+                                            t().menus.claude,
+                                            Menu::Claude,
+                                        ))
+                                    })
                                     .child(self.menu_ayuda()),
                             ),
                     )

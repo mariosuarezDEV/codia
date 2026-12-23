@@ -12,7 +12,9 @@ Codia es un IDE de escritorio para Python, con interfaz en español y modo oscur
 
 **Versión 1.1 (fases 8 a 11):** crear y trabajar con proyectos de Django, archivos `.env`, 1Password y Celery.
 
-**Más adelante:** Jupyter, SSH, Claude Code, modo terminal y diseñador de interfaces. No tienen requisitos aquí todavía; se detallarán al planificarlos.
+**Versión 1.2 (fase 12):** abrir Claude Code y señalarle código.
+
+**Más adelante:** Jupyter, SSH, modo terminal y diseñador de interfaces. No tienen requisitos aquí todavía; se detallarán al planificarlos.
 
 **Fuera de alcance:** Windows 10, macOS, Linux, tema claro, otros idiomas y soporte avanzado de otros lenguajes. HTML, JSON, TOML y Markdown solo tendrán resaltado.
 
@@ -141,6 +143,15 @@ Codia usará `--no-workspace` para que una carpeta superior no altere el proyect
 
 Codia no instala, configura ni comprueba Redis ni PostgreSQL.
 
+### 2.10 Claude Code (versión 1.2)
+
+| ID | Requisito | Prioridad | Fase | Se cumple cuando |
+|---|---|---|---|---|
+| RF-58 | Abrir Claude Code en la carpeta del proyecto con un botón o un atajo. | Alta | 12 | Repetirlo lleva a la misma pestaña y, desde ella, al editor. |
+| RF-59 | Señalarle el archivo o las líneas elegidas. | Alta | 12 | Se guarda antes, se escribe la referencia y no se envía sola. |
+| RF-60 | Continuar o elegir una conversación anterior. | Media | 12 | Se abre con `--continue` o `--resume`. |
+| RF-61 | Que sea opcional y respete los permisos de Claude Code. | Alta | 12 | Sin él no cambia nada. Solo se abre en proyectos de confianza y sin opciones que salten permisos. |
+
 ## 3. Requisitos no funcionales
 
 Equipo de referencia: **Intel Core i5-8500, gráficos Intel UHD 630, 16 GB de RAM, Windows 11**. Las cifras son metas; la fase 0 dirá si son realistas, y cualquier ajuste se te consultará.
@@ -245,6 +256,7 @@ Se usa Kanban con una sola fase activa. Cada fase se divide en entregas pequeña
 | 9. Archivos .env | Nombres en el editor y secretos en 1Password. |
 | 10. Django | Panel, aplicaciones nuevas y órdenes de `manage.py`. |
 | 11. Celery y entrega | Worker y beat junto al servidor: versión 1.1. |
+| 12. Claude Code | Abrirlo y señalarle código: versión 1.2. |
 
 **La fase 0 decide si se continúa con GPUI.** Debe cumplir RNF-02 y RNF-06, mostrar Mica, autocompletar con basedpyright y aclarar el plegado, los varios cursores y la elección de GPU. Si falla, se detiene el trabajo y se te presentan alternativas.
 

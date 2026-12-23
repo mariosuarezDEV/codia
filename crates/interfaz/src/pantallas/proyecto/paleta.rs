@@ -18,7 +18,8 @@ use crate::{
     textos::{rellenar, t},
 };
 
-const RESULTADOS: usize = 100;
+/// Archivos que se muestran. Las acciones salen siempre todas.
+const ARCHIVOS: usize = 100;
 
 #[derive(Clone)]
 enum Resultado {
@@ -171,7 +172,11 @@ fn ordenar<T>(
     let mut puntuados: Vec<_> =
         textos.filter_map(|(valor, texto)| Some((similitud(consulta, &texto)?, valor))).collect();
     puntuados.sort_by_key(|(puntos, _)| std::cmp::Reverse(*puntos));
-    puntuados.into_iter().take(RESULTADOS).map(|(_, valor)| resultado(valor)).collect()
+    puntuados
+        .into_iter()
+        .take(ARCHIVOS.max(COMANDOS.len()))
+        .map(|(_, valor)| resultado(valor))
+        .collect()
 }
 
 impl Render for Paleta {

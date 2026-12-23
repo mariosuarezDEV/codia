@@ -3,6 +3,7 @@ mod archivo;
 mod ayudas;
 mod barra;
 mod busqueda_global;
+mod claude;
 mod codigo;
 mod configuraciones;
 mod consulta;

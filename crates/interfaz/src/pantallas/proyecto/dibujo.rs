@@ -19,6 +19,7 @@ use gpui_kit::{
 use super::{
     Archivo, Destino, Lateral, VistaProyecto,
     arbol::Nuevo,
+    claude::Conversacion,
     codigo::ANALIZADOR,
     panel_django::Servicio,
     panel_git::{Pedido, nombre_de_rama},
@@ -593,6 +594,10 @@ impl VistaProyecto {
             VariableOnePassword => |e, w, cx| e.variable_de_onepassword(w, cx);
             OrdenesOnePassword => |e, w, cx| e.ordenes_de_onepassword(w, cx);
             CrearMuestra => |e, w, cx| e.crear_muestra(w, cx);
+            AlternarClaude => |e, w, cx| e.alternar_claude(w, cx);
+            ReferirAClaude => |e, w, cx| e.referir_a_claude(w, cx);
+            ContinuarClaude => |e, w, cx| e.abrir_claude(Conversacion::Ultima, None, w, cx);
+            RetomarClaude => |e, w, cx| e.abrir_claude(Conversacion::Elegir, None, w, cx);
             Detener => |e, _w, cx| e.detener(cx);
             EditarConfiguraciones => |e, w, cx| e.editar_configuraciones(w, cx);
             CambiarPython => |e, w, cx| e.cambiar_python(w, cx);

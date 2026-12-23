@@ -17,7 +17,7 @@ use super::{
     Destino, VistaProyecto,
     lista::{EventoLista, Lista},
     terminal::EstadoTerminal,
-    terminales::PestañaTerminal,
+    terminales::{Clase, PestañaTerminal},
 };
 use crate::{
     acciones::AlternarTerminal,
@@ -112,6 +112,9 @@ impl VistaProyecto {
             _ if pestaña.clase.es_interprete() => {
                 (IconName::SquareTerminal, tema::texto_suave(), String::new())
             }
+            EstadoTerminal::EnMarcha if pestaña.clase == Clase::Claude => {
+                (IconName::Sparkles, tema::texto_suave(), String::new())
+            }
             EstadoTerminal::EnMarcha => {
                 let icono = if pestaña.clase.se_depura() { IconName::Bug } else { IconName::Play };
                 (icono, tema::exito(), textos.en_marcha.into())
@@ -174,7 +177,7 @@ impl VistaProyecto {
     fn botones_de_terminal(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let textos = &t().terminal;
         let este = cx.entity();
-        let ejecucion = self.terminal_visible().filter(|p| !p.clase.es_interprete());
+        let ejecucion = self.terminal_visible().filter(|p| p.clase.es_ejecucion());
         h_flex()
             .flex_none()
             .when_some(ejecucion.map(|p| p.id), |este, id| {

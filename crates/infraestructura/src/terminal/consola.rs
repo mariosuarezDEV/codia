@@ -40,8 +40,16 @@ use windows::{
 use crate::{proceso::Grupo, windows_api::a_io};
 
 /// De la terminal que abrió Codia: no deben influir en el proyecto.
-const AJENAS: [&str; 4] =
-    ["VIRTUAL_ENV", "VIRTUAL_ENV_PROMPT", "UV_PROJECT_ENVIRONMENT", "PYTHONHOME"];
+const AJENAS: [&str; 7] = [
+    "VIRTUAL_ENV",
+    "VIRTUAL_ENV_PROMPT",
+    "UV_PROJECT_ENVIRONMENT",
+    "PYTHONHOME",
+    // Con ellas, otro Claude Code se creería dentro de la conversación que abrió Codia.
+    "CLAUDECODE",
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_SSE_PORT",
+];
 
 struct Pseudo(HPCON);
 

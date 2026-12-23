@@ -62,7 +62,11 @@ textos! {
         confiar_titulo, confiar_detalle, confiar, no_confiar, de_confianza, restringido, recuperado,
         sin_vigilancia, archivos, buscar, solo_lectura, dependencias,
     }
-    menus: Menus { archivo, editar, ver, codigo, ejecutar, depurar, pruebas, git, django }
+    menus: Menus { archivo, editar, ver, codigo, ejecutar, depurar, pruebas, git, django, claude }
+    claude: ClaudeTextos {
+        titulo, sin_archivo, espera, ya_abierto, falta_titulo, falta_detalle, orden_instalar,
+        copiar_orden,
+    }
     variables: Variables {
         sin_onepassword, no_existe, esta_en, esta_en_onepassword, sin_variables, muestra_al_dia,
         git_nuevo, ignorar, git_seguido, ver_git, consultando, falta_programa,
@@ -93,6 +97,7 @@ textos! {
         ver_django, nueva_app, runserver, makemigrations, migrate, createsuperuser, shell_django,
         check_django, otra_orden, iniciar_worker, iniciar_beat, iniciar_todo,
         variable_onepassword, ordenes_onepassword, crear_muestra,
+        alternar_claude, referir_a_claude, continuar_claude, retomar_claude,
         nuevo_proyecto, abrir_carpeta, nuevo_archivo, nueva_carpeta, nuevo_paquete, guardar,
         guardar_todo, cerrar_archivo, cerrar_proyecto, ajustes, buscar, reemplazar,
         buscar_siguiente, buscar_anterior, buscar_en_proyecto, comentar, seleccionar_siguiente,

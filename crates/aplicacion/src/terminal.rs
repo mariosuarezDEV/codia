@@ -166,6 +166,9 @@ pub trait Terminales: Send + Sync {
     /// Intérpretes disponibles; primero el recomendado.
     fn interpretes(&self) -> Vec<Interprete>;
 
+    /// Dónde está Claude Code, si está instalado.
+    fn claude(&self) -> Option<PathBuf>;
+
     fn abrir(
         &self,
         lanzamiento: &Lanzamiento,

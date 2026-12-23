@@ -73,7 +73,7 @@ impl VistaProyecto {
         let en_marcha = self
             .terminales
             .iter()
-            .filter(|p| !p.clase.es_interprete() && p.vista.read(cx).en_marcha())
+            .filter(|p| p.clase.es_ejecucion() && p.vista.read(cx).en_marcha())
             .map(|p| p.titulo.clone())
             .collect();
         self.django.update(cx, |django, cx| django.poner(paquetes, en_marcha, cx));

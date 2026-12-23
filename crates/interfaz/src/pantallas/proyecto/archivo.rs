@@ -492,6 +492,10 @@ impl Archivo {
         self.editor.read(cx).cursor()
     }
 
+    pub fn seleccion(&self, cx: &App) -> Range<usize> {
+        self.editor.read(cx).selected_range()
+    }
+
     pub fn ir_a(&self, linea: usize, window: &mut Window, cx: &mut Context<Self>) {
         let inicio = {
             let texto = self.editor.read(cx).text();

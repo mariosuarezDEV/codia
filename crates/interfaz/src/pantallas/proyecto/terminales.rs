@@ -13,7 +13,7 @@ use gpui_kit::{
 use super::{
     Destino, VistaProyecto,
     inferior::Seccion,
-    terminal::{EventoTerminal, TAMAÑO, VistaTerminal},
+    terminal::{EstadoTerminal, EventoTerminal, TAMAÑO, VistaTerminal},
 };
 use crate::{
     dialogos::preguntar,
@@ -28,6 +28,7 @@ pub enum Clase {
     Programa(Ejecucion),
     Depuracion(Ejecucion),
     Pruebas(PedidoPruebas),
+    Claude,
 }
 
 impl Clase {
@@ -39,8 +40,13 @@ impl Clase {
         match self {
             Self::Depuracion(_) => true,
             Self::Pruebas(pedido) => pedido.depurar,
-            Self::Interprete | Self::Programa(_) => false,
+            Self::Interprete | Self::Programa(_) | Self::Claude => false,
         }
+    }
+
+    /// Un programa del proyecto, que se puede detener y repetir.
+    pub fn es_ejecucion(&self) -> bool {
+        !matches!(self, Self::Interprete | Self::Claude)
     }
 }
 
@@ -53,7 +59,7 @@ pub struct PestañaTerminal {
 }
 
 /// Variables y rutas con las que `python` es el del proyecto, como al activar su entorno.
-fn activar(lanzamiento: &mut Lanzamiento, entorno: &Path) {
+pub(super) fn activar(lanzamiento: &mut Lanzamiento, entorno: &Path) {
     let texto = entorno.to_string_lossy().into_owned();
     lanzamiento.variables.push(("VIRTUAL_ENV".into(), texto));
     lanzamiento.rutas.push(entorno.join("Scripts"));
@@ -74,7 +80,7 @@ impl VistaProyecto {
     /// Programa que detendría el botón: el que se ve o, si no, el último que se inició.
     pub(super) fn ejecucion_en_marcha(&self, cx: &App) -> Option<&PestañaTerminal> {
         let en_marcha =
-            |p: &&PestañaTerminal| !p.clase.es_interprete() && p.vista.read(cx).en_marcha();
+            |p: &&PestañaTerminal| p.clase.es_ejecucion() && p.vista.read(cx).en_marcha();
         let visible = self.terminal_visible().filter(en_marcha);
         visible.or_else(|| self.terminales.iter().filter(en_marcha).max_by_key(|p| p.id))
     }
@@ -183,11 +189,11 @@ impl VistaProyecto {
         cx: &mut Context<Self>,
         al_abrir: impl FnOnce(&mut Self, usize, &mut Context<Self>) + 'static,
     ) {
-        if !clase.es_interprete()
+        if clase.es_ejecucion()
             && let Some(anterior) = self
                 .terminales
                 .iter()
-                .find(|p| !p.clase.es_interprete() && p.titulo == titulo)
+                .find(|p| p.clase.es_ejecucion() && p.titulo == titulo)
                 .map(|p| p.vista.clone())
         {
             // Antes de abrir el nuevo: podría estar usando el mismo puerto.
@@ -214,9 +220,19 @@ impl VistaProyecto {
                         return window.push_notification(aviso, cx);
                     }
                 };
+                // Se pidió dos veces antes de que se abriera: basta con el primero.
+                if clase == Clase::Claude
+                    && let Some(id) = este.claude_en_marcha(cx).map(|p| p.id)
+                {
+                    return este.mostrar_seccion(Seccion::Terminal(id), window, cx);
+                }
                 este.siguiente_terminal += 1;
                 let id = este.siguiente_terminal;
-                let vista = cx.new(|cx| VistaTerminal::nueva(terminal, avisos, cx));
+                let vista = cx.new(|cx| {
+                    let mut vista = VistaTerminal::nueva(terminal, avisos, cx);
+                    vista.salto_con_mayus = clase == Clase::Claude;
+                    vista
+                });
                 let pestaña = PestañaTerminal {
                     id,
                     _suscripciones: [
@@ -233,7 +249,9 @@ impl VistaProyecto {
                     clase,
                 };
                 let igual = |p: &PestañaTerminal| {
-                    ![&p.clase, &pestaña.clase].iter().any(|c| c.es_interprete())
+                    // De Claude solo puede quedar una pestaña que terminó mal.
+                    p.clase.es_ejecucion() == pestaña.clase.es_ejecucion()
+                        && !p.clase.es_interprete()
                         && p.titulo == pestaña.titulo
                 };
                 match este.terminales.iter().position(igual) {
@@ -263,8 +281,13 @@ impl VistaProyecto {
             EventoTerminal::Terminada => {
                 self.al_terminar(id, cx);
                 self.dependencias.update(cx, |d, cx| d.leer(cx));
-                let de_interprete = self.terminal(id).is_some_and(|p| p.clase.es_interprete());
-                if de_interprete {
+                let sobra = self.terminal(id).is_some_and(|p| match p.clase {
+                    Clase::Interprete => true,
+                    // Si falló, hay que poder leer por qué.
+                    Clase::Claude => p.vista.read(cx).estado() == EstadoTerminal::Terminada(0),
+                    _ => false,
+                });
+                if sobra {
                     self.cerrar_terminal(id, window, cx);
                 }
             }

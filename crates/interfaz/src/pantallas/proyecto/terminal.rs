@@ -85,6 +85,8 @@ pub struct VistaTerminal {
     estado: EstadoTerminal,
     /// El programa no atiende el teclado aunque siga en marcha: los atajos son de Codia.
     pub teclado_cedido: bool,
+    /// Mayús+Entrar escribe otra línea en vez de enviar, como espera Claude Code.
+    pub salto_con_mayus: bool,
     foco: FocusHandle,
     medidas: Option<Medidas>,
     seleccionando: bool,
@@ -116,6 +118,7 @@ impl VistaTerminal {
             pendiente: false,
             estado: EstadoTerminal::EnMarcha,
             teclado_cedido: false,
+            salto_con_mayus: false,
             foco: cx.focus_handle(),
             medidas: None,
             seleccionando: false,
@@ -193,6 +196,19 @@ impl VistaTerminal {
         }
     }
 
+    /// Escribe un texto como si se pegara. `false` si el programa todavía no lo admite: así no
+    /// se confunde con teclas pulsadas.
+    pub fn pegar_texto(&mut self, texto: &str) -> bool {
+        // Lo último que pidió el programa puede no estar dibujado aún.
+        let modos = self.terminal.contenido().modos;
+        self.pendiente = true;
+        if !self.en_marcha() || !modos.pegado_marcado {
+            return false;
+        }
+        self.escribir(texto_pegado(texto, modos));
+        true
+    }
+
     pub fn limpiar(&mut self) {
         self.terminal.limpiar();
     }
@@ -243,6 +259,8 @@ impl VistaTerminal {
             }
             ("end", false, true, false) => self.terminal.desplazar(Desplazamiento::Final),
             _ if !self.en_marcha() => return,
+            // Lo mismo que Ctrl+J.
+            ("enter", false, true, false) if self.salto_con_mayus => self.escribir("\n".into()),
             _ => match secuencia_de_tecla(key, mods, self.contenido.modos) {
                 Some(secuencia) => self.escribir(secuencia),
                 None => return,

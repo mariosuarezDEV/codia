@@ -32,9 +32,10 @@ Lo que está hecho pero no se ha podido comprobar. Se actualiza al cerrar cada f
 | Carpetas del menú Ayuda | Ayuda > Abrir registros, y Abrir carpeta de plantillas | Se abren en el Explorador | 1 |
 | Elegir `uv.exe` a mano | Ayuda > Elegir uv.exe… | Acepta el bueno; con otro programa, avisa | 1 |
 | Localizar un proyecto movido | Mover una carpeta reciente y usar "Localizar" | El reciente apunta a la carpeta nueva | 1 |
-| Actualizar a la 1.1 | Ejecutar `entregas/Codia-1.1.0-instalador.exe` sobre la 1.0 | Conserva tus recientes y ajustes | 11 |
+| Actualizar a la 1.2 | Ejecutar `entregas/Codia-1.2.0-instalador.exe` sobre la 1.0 | Conserva tus recientes y ajustes | 11 |
 | Crear tu próximo Backend | Nuevo proyecto > Backend, con tus paquetes de siempre | Queda como con `django-admin startproject core .` | 8 |
 | Tus proyectos de Django | Abrir uno, confiar en él y pulsar Ctrl+Alt+J | Salen tus aplicaciones y paquetes. No cambia nada hasta que aceptes algo | 10 |
+| Claude Code real | Ctrl+Alt+C, escribir dos líneas con Mayús+Entrar, y Ctrl+Alt+Shift+L con código seleccionado | Se ve bien, reconoce la referencia y no envía nada hasta pulsar Entrar. Solo se probó con uno simulado | 12 |
 | 1Password real | Crear una variable con Ctrl+Alt+Shift+P y después Ctrl+Alt+Shift+R | Pide permiso y el servidor arranca. Prueba también `shell`, que es interactiva | 9 |
 
 ## Necesita otro equipo o condiciones especiales

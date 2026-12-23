@@ -57,6 +57,7 @@ pub enum Menu {
     Git,
     /// Solo aparece en los proyectos de Django.
     Django,
+    Claude,
 }
 
 pub struct Comando {
@@ -174,6 +175,10 @@ comandos! {
     Codigo / Proyecto: VariableOnePassword variable_onepassword "ctrl-alt-shift-p";
     Codigo / Proyecto: OrdenesOnePassword ordenes_onepassword "ctrl-alt-shift-k";
     Codigo / Proyecto: CrearMuestra crear_muestra "ctrl-alt-shift-e";
+    Claude / Proyecto: AlternarClaude alternar_claude "ctrl-alt-c";
+    Claude / Proyecto: ReferirAClaude referir_a_claude "ctrl-alt-shift-l";
+    Claude / Proyecto: ContinuarClaude continuar_claude "ctrl-alt-shift-h";
+    Claude / Proyecto: RetomarClaude retomar_claude "ctrl-alt-shift-j";
     Ejecutar / Proyecto: Detener detener "shift-f5";
     Ejecutar / Proyecto: EditarConfiguraciones editar_configuraciones "ctrl-alt-f5";
     Ejecutar / Proyecto: CambiarPython cambiar_python "ctrl-alt-p";

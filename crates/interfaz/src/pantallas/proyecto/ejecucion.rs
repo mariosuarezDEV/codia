@@ -16,7 +16,7 @@ use gpui_kit::{
 
 use super::{VistaProyecto, configuraciones::EditorConfiguraciones, terminales::Clase};
 use crate::{
-    acciones::{Depurar, Detener, EditarConfiguraciones, Ejecutar},
+    acciones::{AlternarClaude, Depurar, Detener, EditarConfiguraciones, Ejecutar},
     mensajes, tema,
     textos::t,
 };
@@ -217,6 +217,15 @@ impl VistaProyecto {
                     .icon(Icon::new(IconName::Bug).text_color(tema::exito()))
                     .tooltip_with_action(t().acciones.depurar, &Depurar, None)
                     .on_click(cx.listener(|este, _, window, cx| este.depurar(window, cx))),
+            )
+            .child(
+                Button::new("claude")
+                    .ghost()
+                    .small()
+                    .icon(IconName::Sparkles)
+                    .label(t().claude.titulo)
+                    .tooltip_with_action(t().acciones.alternar_claude, &AlternarClaude, None)
+                    .on_click(cx.listener(|este, _, window, cx| este.alternar_claude(window, cx))),
             )
             .when(
                 self.ejecucion_en_marcha(cx).is_some()

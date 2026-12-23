@@ -2,6 +2,7 @@
 
 mod busqueda;
 mod cambios;
+mod claude;
 mod comentario;
 mod dependencias;
 mod depuracion;
@@ -25,6 +26,7 @@ pub use busqueda::{Consulta, Patron, PatronInvalido};
 pub use cambios::{
     CambioTexto, Posicion, Tramo, aplicar_cambios, byte_de, bytes_de, desplazar, tras_formatear,
 };
+pub use claude::{lineas_de, referencia_para_claude};
 pub use comentario::alternar_comentario;
 pub use dependencias::{
     Dependencia, GrupoDependencias, es_requisito, normalizar_paquete, paquete_de, requisitos_de,
